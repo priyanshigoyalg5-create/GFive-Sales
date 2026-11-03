@@ -195,8 +195,8 @@ return D.issues.filter(x=>num(x.qty)-rcv(x.id)>0).map(x=>({l:x.id+" "+(x.design|
 function picker(kind,cb,cat0){CM={};const all=items(kind).sort((a,b)=>(a.k||a.l).localeCompare(b.k||b.l,0,{numeric:true}));const ov=document.createElement("div");ov.className="ov";
 ov.innerHTML='<div class="bar"><h2>Choose '+(kind==="fabname"?"fabric":MT[kind]||(kind==="orders"?"job card / sample":"challan line"))+'</h2><button class="btn s o" id="px">Close</button></div><input id="ps" placeholder="Search name, no, GST...." style="margin:8px 0"><div id="pl"></div>';document.body.appendChild(ov);
 let cat=cat0!==undefined?cat0:kind==="karigars"?($("f_proc")?$("f_proc").value:$("f_altType")?altCat($("f_altType").value):""):"";
-const render=()=>{const q=$("ps").value.toLowerCase();const r=all.filter(x=>(!cat||x.o.proc===cat)&&(x.l+" "+x.s).toLowerCase().includes(q));let h=(cat?'<div class="row" data-i="-2"><b>Showing only '+esc(cat)+' karigars. Tap here to show all.</b></div>':"")+(q&&kind!=="lines"?'<div class="row" data-i="-1"><b>Use typed: '+esc($("ps").value)+"</b></div>":"");h+=r.map(x=>'<div class="row" data-i="'+all.indexOf(x)+'">'+(x.o&&x.o.ph?'<img class="ph" style="float:right;margin:0 0 0 8px" src="'+x.o.ph+'" alt="">':"")+'<b>'+esc(x.l)+'</b><div class="sm">'+esc(x.s)+"</div></div>").join("")||(q?"":'<div class="sm">Nothing here yet. Super admin can add it in Masters, or type below.</div>');$("pl").innerHTML=h};
-render();$("ps").oninput=render;$("px").onclick=()=>ov.remove();$("pl").onclick=e=>{const r=e.target.closest("[data-i]");if(!r)return;const i=+r.dataset.i;if(i===-2){cat="";render();return}ov.remove();cb(i<0?{typed:$("ps").value.trim()}:all[i])}}
+const render=()=>{const q=$("ps").value.toLowerCase();const r=all.filter(x=>(!cat||x.o.proc===cat)&&(x.l+" "+x.s).toLowerCase().includes(q));const mk=kind==="fabname"?"fabrics":kind;let h=(ADDK[mk]&&(can("add")||can("masters"))?'<div class="row" data-i="-3" style="color:var(--ac)"><b>+ Add new '+ADDK[mk].t+(q?": "+esc($("ps").value.trim()):"")+'</b></div>':"")+(cat?'<div class="row" data-i="-2"><b>Showing only '+esc(cat)+' karigars. Tap here to show all.</b></div>':"")+(q&&kind!=="lines"?'<div class="row" data-i="-1"><b>Use typed: '+esc($("ps").value)+"</b></div>":"");h+=r.map(x=>'<div class="row" data-i="'+all.indexOf(x)+'">'+(x.o&&x.o.ph?'<img class="ph" style="float:right;margin:0 0 0 8px" src="'+x.o.ph+'" alt="">':"")+'<b>'+esc(x.l)+'</b><div class="sm">'+esc(x.s)+"</div></div>").join("")||(q?"":'<div class="sm">Nothing here yet. Tap + Add new above.</div>');$("pl").innerHTML=h};
+render();$("ps").oninput=render;$("px").onclick=()=>ov.remove();$("pl").onclick=e=>{const r=e.target.closest("[data-i]");if(!r)return;const i=+r.dataset.i;if(i===-2){cat="";render();return}if(i===-3){addNew(kind==="fabname"?"fabrics":kind,$("ps").value.trim(),cat,o=>{ov.remove();cb({o})});return}ov.remove();cb(i<0?{typed:$("ps").value.trim()}:all[i])}}
 function pickInto(inp){const kind=inp.dataset.pick,k=inp.dataset.k;picker(kind,r=>{const set=(id,v)=>{const e=$("f_"+id);if(e&&v!=null)e.value=v};
 if(r.typed){set(k,r.typed);afterPick(k);return}const o=r.o;
 if(kind==="vendors"){set("vendor",o.name);set("gstin",o.gstin)}else if(kind==="karigars"){set("karigar",o.name);if(o.proc)set("proc",o.proc);if(TAB==="issues")autoFill()}
@@ -456,6 +456,21 @@ ok(jc("users").doc("+91"+m).set({name:n,mobile:m,role,perms}));ov.remove()};
 if($("ud"))$("ud").onclick=()=>{if(confirm("Remove this user? They cannot login any more.")){jc("users").doc(u.id).delete();ov.remove()}}}
 
 /* ---------- actions ---------- */
+/* ---------- add a new master straight from any list ---------- */
+const ADDK={designs:{t:"design no"},karigars:{t:"karigar"},fabrics:{t:"fabric"},vendors:{t:"vendor"}};
+function addNew(kind,typed,cat,done){const f=(id,l,v,ex)=>'<label>'+l+'</label><input id="'+id+'" value="'+esc(v||"")+'"'+(ex||"")+'>';const up=typed.toUpperCase();
+const body=kind==="designs"?f("an_k","Design no (like SD11453, RZ0152, GF26S271)",up.replace(/[\s-]/g,""))+f("an_2","Description (optional)",""):
+kind==="karigars"?f("an_k","Karigar / jobber name",up)+'<label>Category</label><select id="an_2">'+PL().map(p=>"<option"+(p===cat?" selected":"")+">"+esc(p)+"</option>").join("")+"</select>"+f("an_3","Phone (optional)","",' type="tel" inputmode="numeric"'):
+kind==="fabrics"?f("an_k","Fabric no (F + number, like F158)",/^F\s?-?\d+$/.test(up)?up.replace(/[\s-]/g,""):"")+f("an_2","Fabric name",/^F\s?-?\d+$/.test(up)?"":up)+f("an_3","Rate Rs / mtr (optional)",""," type=\"number\" inputmode=\"decimal\""):
+f("an_k","Vendor name",up)+f("an_2","GST no (optional)","")+f("an_3","Phone (optional)","",' type="tel" inputmode="numeric"');
+const ov=document.createElement("div");ov.className="ov";ov.innerHTML='<div class="bar"><h2>Add new '+ADDK[kind].t+'</h2><button class="btn s o" id="anx">Close</button></div><div class="card">'+body+'<button class="btn" id="ans">Save and use</button><p class="sm">It is added to Masters. Details can be completed later in Masters.</p></div>';document.body.appendChild(ov);
+$("anx").onclick=()=>ov.remove();$("ans").onclick=()=>{const v=i=>($(i)||{value:""}).value.trim();let key=v("an_k").toUpperCase();let o;
+if(kind==="designs"){key=key.replace(/[\s-]/g,"");if(!key)return toast("Enter design no");const bad=chk({design:key},true);if(bad)return toast(bad);o={design:key,desc:v("an_2")}}
+else if(kind==="karigars"){if(!key)return toast("Enter karigar name");o={name:key,proc:v("an_2"),phone:v("an_3")}}
+else if(kind==="fabrics"){key=key.replace(/[\s-]/g,"");if(!/^F\d+$/.test(key))return toast("Fabric no must start with F, like F158");o={fabNo:key,name:v("an_2").toUpperCase(),rate:+v("an_3")||undefined,unit:"Mtr"}}
+else{if(!key)return toast("Enter vendor name");o={name:key,gstin:v("an_2").toUpperCase(),phone:v("an_3")}}
+const ex=D[kind].find(x=>String(x[MKEY[kind]]).toUpperCase()===key);if(ex){ov.remove();toast("Already in Masters, chosen");return done(ex)}
+o=clean(o);ok(jc(kind).doc(sid(key)).set(o,{merge:true}));if(!D[kind].some(x=>x.id===sid(key)))D[kind].push(Object.assign({id:sid(key)},o));ov.remove();done(o)}}
 /* ---------- v13.1: job card in the paper format (TNA and Sample TNA) ---------- */
 const JC0=()=>({sc:{},cut:{},dye:{},w:[{rc:[]},{rc:[]}],st:[],pk:[]});
 function jcOf(o){const j=Object.assign(JC0(),JSON.parse(JSON.stringify(o.jc||{})));j.w=[0,1].map(i=>Object.assign({rc:[]},(j.w||[])[i]||{}));
@@ -498,7 +513,7 @@ let t=jj;for(let i=0;i<ks.length-1;i++){const k=/^\d+$/.test(ks[i])?+ks[i]:ks[i]
 const has=r=>r&&Object.values(r).some(v=>v!==""&&v!=null);jj.st=(jj.st||[]).filter(has);jj.pk=(jj.pk||[]).filter(has);jj.w.forEach(w=>w.rc=(w.rc||[]).filter(has));
 if(o2.design)o2.design=o2.design.replace(/[\s-]/g,"").toUpperCase();
 Object.assign(o2,{scVendor:jj.sc.vendor||"",scPo:jj.sc.po||"",scDate:jj.sc.date||"",scBy:jj.sc.by||"",cutDate:jj.cut.date||"",cutBy:jj.cut.by||"",cutQty:+jj.cut.T||"",packStart:(jj.pk[0]||{}).d||"",packEnd:jj.pk.length>1?(jj.pk[jj.pk.length-1].d||""):""});o2.jc=jj;return o2};
-const save=()=>{const o2=get();if(o2.design&&chk({design:o2.design},true))return toast(chk({design:o2.design},true));ok(jc("orders").doc(o.id).set(o2,{merge:true}));ov.remove()};
+const save=()=>{const o2=get();if(o2.design&&chk({design:o2.design},true))return toast(chk({design:o2.design},true));ensure("designs",o2.design,{});const J=o2.jc;ensure("karigars",J.dye.dyer,{proc:"Dyeing"});J.w.forEach(w=>ensure("karigars",w.kar,{proc:w.cat||undefined}));J.st.forEach(r=>ensure("karigars",r.kar,{proc:"Tailor / Finishing"}));ensure("vendors",J.sc.vendor,{});ok(jc("orders").doc(o.id).set(o2,{merge:true}));ov.remove()};
 if(ed){$("jsv").onclick=save;$("jsv2").onclick=save}$("jx").onclick=()=>ov.remove();
 $("jpr").onclick=()=>{const tmp=Object.assign({},o,ed?get():{});printDoc((sm?"SAMPLE ":"")+"JOB CARD",jcPrint(tmp))};
 if($("jfa"))$("jfa").onclick=()=>{const tmp=Object.assign({},o,get()),jj=jcOf(tmp),n=jcAuto(o,jj);ov.remove();jcForm(Object.assign({},o,tmp,{jc:jj}));toast(n?"Filled from challan entries. Check and Save.":"Nothing new to fill")};
