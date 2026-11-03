@@ -31,7 +31,7 @@ Source: `production/app/index.html` (single file, vanilla JS). `npm run build` c
   (other designs on the same challan come next).
 - SAMPLE issue tick (auto when a sample no is chosen); sample lines tagged SAMPLE in issue / receive.
 - Brand from design no (SD→SUDH, RZ→ROZANA, GF→GFIVE, MH→MAHARANI, TY→TYOHAAR), still changeable.
-- Colour dropdown P1–P100, D1–D50, M1–M50 (multi-select on orders / samples), order type, party, brand dropdowns.
+- Colour dropdown P1–P100, D1–D50, M1–M50, S1–S50 (multi-select on orders / samples), order type, party, brand dropdowns.
 - Fabric picker sorted by fabric name; order fabrics are chosen from the fabric list and filled from the last order of the design.
 - Karigar / vendor / party names read from photos are matched to the nearest master name.
 - Design numbers like GF26S271 are accepted.

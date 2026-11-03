@@ -97,7 +97,7 @@ with sync_playwright() as p:
     pg.evaluate("()=>{f_design.value='MH0123';afterPick('design')}"); chk("brand MAHARANI from MH",pg.evaluate("f_brand.value")=="MAHARANI")
     pg.evaluate("()=>{f_design.value='RZ0152';afterPick('design')}"); chk("brand follows the design (ROZANA)",pg.evaluate("f_brand.value")=="ROZANA")
     pg.locator("#f_colours").click(); pg.wait_for_timeout(150)
-    chk("colour list has P100, D50, M50",all(pg.locator(".ov [data-v=%s]"%c).count()==1 for c in ["P100","D50","M50"]))
+    chk("colour list has P100, D50, M50, S1, S50",all(pg.locator(".ov [data-v=%s]"%c).count()==1 for c in ["P100","D50","M50","S1","S50"]))
     for c in ["P5","P7","D2","M11"]: pg.locator(".ov [data-v=%s]"%c).click()
     pg.locator("#ok2").click(); pg.wait_for_timeout(100)
     chk("multi colour value",pg.evaluate("f_colours.value")=="P5, P7, D2, M11")
