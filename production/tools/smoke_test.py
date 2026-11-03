@@ -193,6 +193,13 @@ with sync_playwright() as p:
     pg.evaluate("doPrint('receipts',D.receipts[0].id)"); pg.wait_for_timeout(150)
     pv=pg.evaluate("(document.getElementById('pv')||{innerText:''}).innerText")
     chk("receive memo in ERP format",all(x in pv for x in ["JOBBER RECEIVE MEMO","Chl No (I)","Qty (R)","Stnd Deduction","TDS ON JOB A/C","Net Amount","Authorised Signatory"]))
+    # ---- ERP item master
+    rows=[[None,"Item","HSN","GST %","Unit","Cost Rate","Sale Rate","Retail Rate","Group","Print Name","x","x","x","x","x","x","x","x","x","Type"],[None,"MAL CHANDARI (M) (F-158)",520812,5,"MTR",135,0,0,"FABRIC","MAL CHANDARI (M)","","","","","","","","","","RAW"],[None,"FABRIC PCS/BANKE/F-1080","540754",5,"PCS",1215,0,0,"FABRIC","FABRIC PCS/BANKE/F-1080","","","","","","","","","","FINISHED"],[None,"SEMI FINISHED/GF-26S-271",540822,5,"PCS",0,0,0,"UNSTICHED SUIT","","","","","","","","","","","FINISHED"],[None,"FABRIC PCS/SD-11070(KS)",540822,5,"PCS",500,0,0,"SD","","","","","","","","","","","FINISHED"],[None,"DUPATTA",540822,5,"PCS",0,0,0,"","","","","","","","","","","","SEMI FINISHED"]]
+    r=pg.evaluate("rows=>erpParse(rows)",rows)
+    chk("ERP item master: fabrics with F no, name, rate, HSN",r["fabrics"][0]=={"fabNo":"F158","name":"MAL CHANDARI (M)","unit":"Mtr","hsn":"520812","rate":135} and r["fabrics"][1]["fabNo"]=="F1080" and r["fabrics"][1]["unit"]=="Pcs")
+    chk("ERP item master: design numbers normalised",[d["design"] for d in r["designs"]]==["GF26S271","SD11070"] and r["skip"]==["DUPATTA"])
+    pg.locator("nav button",has_text="More").first.click(); pg.wait_for_timeout(150)
+    chk("More has Update from Success ERP","Update from Success ERP" in pg.locator("#L").inner_text() or "Update from Success ERP" in pg.locator("body").inner_text())
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
