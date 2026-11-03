@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pg.evaluate("doPrint('challan','1551')"); pg.wait_for_timeout(150)
     chk("print whole challan renders both items",pg.evaluate("(document.getElementById('pv')||{innerText:''}).innerText.includes('P53')")) 
     # job card order with text fabric names (regression: used to fail the F-number check)
-    pg.locator("nav button",has_text="TNA").first.click(); pg.locator("[data-act=onew]").click(); pg.wait_for_timeout(150)
+    pg.locator("nav button[data-v=tna]").click(); pg.locator("[data-act=onew]").click(); pg.wait_for_timeout(150)
     pg.evaluate("""()=>fillAI({jobCard:'P256',orderDate:'2026-07-24',design:'SD 11071',qty:100,orderType:'Expo-Order',topFab:'Mal Chanderi',botFab:'Cotton',accessories:'Lace + Funda',colours:['P53','P54'],remarks:'Deep shade single'},'orders')""")
     pg.locator("[data-act=save]").click(); pg.wait_for_timeout(300); pg.wait_for_timeout(400); pg.evaluate("document.querySelectorAll('.ov').forEach(x=>x.remove())")
     chk("order saved with fabric NAME (spaces kept)",pg.evaluate("(D.orders.find(o=>o.jobCard==='P256')||{}).topFab")=="Mal Chanderi")
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.locator("nav button",has_text="Sample TNA").first.click(); pg.wait_for_timeout(250)
     st=pg.locator("#L").inner_text()
     chk("Sample TNA lists SMP-01 with party and 3 stages of lots","SMP-01" in st and "BANGALORE AGENT" in st)
-    chk("production TNA does not list the sample", "SMP-01" not in (pg.locator("nav button",has_text="TNA").first.click() or "") + pg.locator("#L").inner_text())
+    chk("production TNA does not list the sample", "SMP-01" not in (pg.locator("nav button[data-v=tna]").click() or "") + pg.locator("#L").inner_text())
     pg.locator("nav button",has_text="Sample TNA").first.click(); pg.locator("[data-act=onew][data-v=sample]").click(); pg.wait_for_timeout(200)
     chk("new sample form is titled New sample","New sample" in pg.locator("#F").inner_text())
     pg.evaluate("()=>{const s=(i,v)=>document.getElementById('f_'+i).value=v;s('jobCard','SMP-02');s('design','TY0123');s('qty','2')}")
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     chk("sample issue saved with sample flag",pg.evaluate("D.issues.some(x=>x.challan==='1700'&&x.sample===true&&x.qty===1)"))
     chk("issue list shows SAMPLE tag","SAMPLE" in pg.locator("#L").inner_text())
     # order form: brand from design prefix, colour chips, fabric names
-    pg.locator("nav button",has_text="TNA").first.click(); pg.locator("[data-act=onew]").first.click(); pg.wait_for_timeout(150)
+    pg.locator("nav button[data-v=tna]").click(); pg.locator("[data-act=onew]").first.click(); pg.wait_for_timeout(150)
     pg.evaluate("()=>{f_design.value='MH0123';afterPick('design')}"); chk("brand MAHARANI from MH",pg.evaluate("f_brand.value")=="MAHARANI")
     pg.evaluate("()=>{f_design.value='RZ0152';afterPick('design')}"); chk("brand follows the design (ROZANA)",pg.evaluate("f_brand.value")=="ROZANA")
     pg.locator("#f_colours").click(); pg.wait_for_timeout(150)
@@ -109,7 +109,7 @@ with sync_playwright() as p:
     # ---- v13.1 job card in the paper format
     pg.locator("#ox").click() if pg.locator("#ox").count() else None
     pg.evaluate("document.querySelectorAll('.ov').forEach(x=>x.remove())")
-    pg.locator("nav button",has_text="TNA").first.click(); pg.wait_for_timeout(200)
+    pg.locator("nav button[data-v=tna]").click(); pg.wait_for_timeout(200)
     pg.evaluate("jcForm(D.orders.find(o=>o.jobCard==='P256'))"); pg.wait_for_timeout(200)
     t=pg.locator(".ov").last.inner_text()
     chk("job card has the 8 paper sections",all(x in t for x in ["1. Job card","2. Size cut","3. Cutting","4. Dyeing","5. Work","6. Work","7. Stitching","8. Packing"]))
@@ -130,7 +130,7 @@ with sync_playwright() as p:
     chk("sample opens the same job card",("Sample Job card" in pg.locator(".ov").last.inner_text()) and ("8. Packing" in pg.locator(".ov").last.inner_text()))
     pg.locator("#jx").click()
     chk("TNA status from job card when no challans",pg.evaluate("jcStatus({jobCard:'X1',jc:{dye:{dyer:'MAHMOOD ALAM'}}})")=="At Dyeing (MAHMOOD ALAM)")
-    pg.locator("nav button",has_text="TNA").first.click(); pg.locator("[data-act=onew]").first.click(); pg.wait_for_timeout(150)
+    pg.locator("nav button[data-v=tna]").click(); pg.locator("[data-act=onew]").first.click(); pg.wait_for_timeout(150)
     chk("new order form explains step 2","Step 1 of 2" in pg.locator("#F").inner_text())
     pg.evaluate("()=>{f_jobCard.value='P900';f_design.value='SD11375';f_qty.value='40'}"); pg.locator("[data-act=save]").click(); pg.wait_for_timeout(600)
     chk("saving a new order opens the full job card","Job card P900" in pg.locator(".ov").last.inner_text() and "2. Size cut" in pg.locator(".ov").last.inner_text())
@@ -157,7 +157,7 @@ with sync_playwright() as p:
     pg.locator(".ov [data-i='-3']").click(); pg.wait_for_timeout(150); pg.locator("#ans").click(); pg.wait_for_timeout(250)
     chk("new vendor saved and chosen",pg.evaluate("f_vendor.value")=="NEW TEX SURAT")
     # ---- new colour with number and name
-    pg.locator("nav button",has_text="TNA").first.click(); pg.locator("[data-act=onew]").first.click(); pg.wait_for_timeout(150)
+    pg.locator("nav button[data-v=tna]").click(); pg.locator("[data-act=onew]").first.click(); pg.wait_for_timeout(150)
     pg.locator("#f_colours").click(); pg.wait_for_timeout(150); pg.fill("#os","rani pink")
     pg.locator(".ov [data-addc]").click(); pg.wait_for_timeout(150)
     chk("name prefilled in add colour",pg.evaluate("ac_n.value")=="RANI PINK" and pg.evaluate("ac_c.value")=="")
@@ -200,6 +200,16 @@ with sync_playwright() as p:
     chk("ERP item master: design numbers normalised",[d["design"] for d in r["designs"]]==["GF26S271","SD11070"] and r["skip"]==["DUPATTA"])
     pg.locator("nav button",has_text="More").first.click(); pg.wait_for_timeout(150)
     chk("More has Update from Success ERP","Update from Success ERP" in pg.locator("#L").inner_text() or "Update from Success ERP" in pg.locator("body").inner_text())
+    # ---- tab order, no sideways scroll, ERP jobber ledger
+    pg.select_option("#drole","super"); pg.wait_for_timeout(200)
+    tb=[x.inner_text() for x in pg.locator("nav button").all()]
+    chk("tab order as on paper",tb==["Inward","Sample TNA","TNA","Issue","Receive","Alter","Delivery","Cost","Balance","Stock","Ledger","Masters","More"])
+    chk("all tabs visible without sideways scroll",pg.evaluate("(()=>{const n=document.getElementById('nav');return n.scrollWidth<=n.clientWidth+1})()"))
+    jrows=[[None,"Ledger Name","Group Name","GSTIN","Agent Name","Address (Billing)","City","Pin Code","State","Pan No.","Transport","MSME","Booking Upto","Alias","Phone (Off)","Phone (Off 2)","WhatsApp No","Grade","Email","Area","Zone","Crdit Days","Parent","TDS %","SD %"],[None,"ALIM MISTRI (KATHA)","JOBBER A/C","","","BAHERA, VTC- CHHOTA JAGULIA","24 PARAGANA (N)",743294,"West Bengal","PANX","","","","","9875000000","","","GENERAL","","","",0,"",1,1.5],[None,"AFSANA GOURI (DYER)","JOBBER A/C","","","","","","","","","","","","","","","","","","",0,"",0,1.5]]
+    r=pg.evaluate("rows=>jobberParse(rows)",jrows)
+    chk("jobber ledger parsed (address, pin, TDS, SD, category; no PAN)",r[0]["address"]=="BAHERA, VTC- CHHOTA JAGULIA" and r[0]["pin"]=="743294" and r[0]["tds"]==1 and r[0]["sd"]==1.5 and r[0]["proc"]=="Katha" and "pan" not in r[0] and r[1]["proc"]=="Dyeing" and r[1]["tds"]==0)
+    pg.evaluate("rows=>saveJobbers(jobberParse(rows))",jrows); pg.wait_for_timeout(200)
+    chk("karigar TDS 0 used in ledger maths",pg.evaluate("kRate('AFSANA GOURI (DYER)','tds')")==0 and pg.evaluate("kRate('ALIM MISTRI (KATHA)','sd')")==1.5)
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
