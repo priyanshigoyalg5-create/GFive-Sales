@@ -221,9 +221,9 @@ service cloud.firestore {
       allow create: if col in jwEntries() && jwHas('add');
       allow delete: if col in jwEntries() && jwHas('del');
       // masters: anyone who can make entries may add a new one; edit/delete needs master rights
-      allow create: if col in ['jw_vendors', 'jw_karigars', 'jw_fabrics', 'jw_designs'] && (jwHas('add') || jwHas('masters'));
-      allow update, delete: if col in ['jw_vendors', 'jw_karigars', 'jw_fabrics', 'jw_designs', 'jw_categories', 'jw_alttypes', 'jw_colours'] && jwHas('masters');
-      allow create: if col in ['jw_categories', 'jw_alttypes', 'jw_colours'] && jwHas('masters');
+      allow create: if col in ['jw_vendors', 'jw_karigars', 'jw_fabrics', 'jw_designs', 'jw_colours', 'jw_opts'] && (jwHas('add') || jwHas('masters'));
+      allow update, delete: if col in ['jw_vendors', 'jw_karigars', 'jw_fabrics', 'jw_designs', 'jw_categories', 'jw_alttypes', 'jw_colours', 'jw_opts'] && jwHas('masters');
+      allow create: if col in ['jw_categories', 'jw_alttypes'] && jwHas('masters');
       // costing: users with the rates right
       allow create, update, delete: if col == 'jw_costs' && jwHas('rates');
       // orders / samples (TNA) and alterations: staff with entry right can update dates and status
