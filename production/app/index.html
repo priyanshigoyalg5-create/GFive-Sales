@@ -542,7 +542,7 @@ const BRANDS={SD:"SUDH",RZ:"ROZANA",GF:"GFIVE",MH:"MAHARANI",TY:"TYOHAAR"};
 const brandOf=d=>{const m=/^[A-Z]+/.exec(String(d||"").toUpperCase());if(!m)return "";const k=Object.keys(BRANDS).find(b=>m[0].startsWith(b));return k?BRANDS[k]:""};
 const splitC=v=>String(v||"").split(/[,;\s]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
 const uniq=a=>[...new Set(a.filter(x=>x!=null&&String(x).trim()!=="").map(x=>String(x).trim()))];
-const COLOUR_CODES=(()=>{const a=[];[["P",100],["D",50],["M",50]].forEach(([p,n])=>{for(let i=1;i<=n;i++)a.push(p+i)});return a})();
+const COLOUR_CODES=(()=>{const a=[];[["P",100],["D",50],["M",50],["S",50]].forEach(([p,n])=>{for(let i=1;i<=n;i++)a.push(p+i)});return a})();
 function optList(key){
 if(key==="brand")return uniq([...Object.values(BRANDS),...D.orders.map(o=>String(o.brand||"").toUpperCase())]);
 if(key==="colour")return uniq([...COLOUR_CODES,...D.orders.flatMap(o=>splitC(o.colours)),...D.issues.map(x=>String(x.colour||"").toUpperCase())]);
@@ -562,8 +562,8 @@ const render=()=>{const q=$("os").value.trim().toUpperCase(),hit=x=>!q||x.toUppe
 let h="";if(q&&!all.some(x=>x.toUpperCase()===q))h+='<div class="row" data-v="'+esc($("os").value.trim())+'"><b>Use typed: '+esc($("os").value.trim())+"</b></div>";
 if(col){const chip=c=>'<button type="button" class="chip" data-v="'+esc(c)+'" style="margin:3px;padding:7px 12px;font-size:16px;'+(sel.includes(c)?"background:var(--ac);color:var(--on);border-color:var(--ac)":"")+'">'+esc(c)+"</button>";
 const top=ctx.filter(hit);if(top.length)h+='<div class="sm" style="margin-top:6px"><b>This design</b></div>'+top.map(chip).join("");
-[["P","P1 to P100"],["D","D1 to D50"],["M","M1 to M50"]].forEach(([p,t])=>{const a=all.filter(c=>c.startsWith(p)&&/^[A-Z]\d+$/.test(c)&&hit(c));if(a.length)h+='<div class="sm" style="margin-top:8px"><b>'+t+"</b></div>"+a.map(chip).join("")});
-const other=all.filter(c=>!/^[PDM]\d+$/.test(c)&&hit(c));if(other.length)h+='<div class="sm" style="margin-top:8px"><b>Other</b></div>'+other.map(chip).join("")}
+[["P","P1 to P100"],["D","D1 to D50"],["M","M1 to M50"],["S","S1 to S50"]].forEach(([p,t])=>{const a=all.filter(c=>c.startsWith(p)&&/^[A-Z]\d+$/.test(c)&&hit(c));if(a.length)h+='<div class="sm" style="margin-top:8px"><b>'+t+"</b></div>"+a.map(chip).join("")});
+const other=all.filter(c=>!/^[PDMS]\d+$/.test(c)&&hit(c));if(other.length)h+='<div class="sm" style="margin-top:8px"><b>Other</b></div>'+other.map(chip).join("")}
 else h+=all.filter(hit).map(x=>'<div class="row" data-v="'+esc(x)+'"><b>'+esc(x)+"</b></div>").join("")||(q?"":'<div class="sm">Nothing yet. Type above to add.</div>');
 $("ol").innerHTML=h;if(multi)$("osel").textContent=sel.length?"Selected ("+sel.length+"): "+sel.join(", "):"Tap colours to select. Usually 4 to 8."};
 render();$("os").oninput=render;$("ox").onclick=()=>ov.remove();if(multi)$("ok2").onclick=()=>done(sel.join(", "));
