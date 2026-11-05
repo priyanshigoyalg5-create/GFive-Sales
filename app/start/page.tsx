@@ -14,7 +14,9 @@ import { otpErrorMessage, sendOtp, toE164 } from '@/lib/phone-auth';
 type Jw = { status: 'checking' } | { status: 'yes'; name: string } | { status: 'no' } | { status: 'nophone' };
 
 /** After login: one place to choose GFive Sales or GFive Job Work (production). */
-const LEADS_URL = process.env.NEXT_PUBLIC_LEADS_URL || 'https://gfive-lead.web.app';
+// Leads = the Leads page of this app (same login). Set NEXT_PUBLIC_LEADS_URL only to send people to another site.
+const LEADS_URL = process.env.NEXT_PUBLIC_LEADS_URL || '/admin/leads';
+const LEADS_EXT = /^https?:/.test(LEADS_URL);
 
 export default function StartPage() {
   const { state, profile, signOut } = useAuth();
@@ -112,11 +114,11 @@ export default function StartPage() {
 
         {/* Leads (separate app, opens in a new tab) */}
         {state.status === 'ready' ? (
-          <a href={LEADS_URL} target="_blank" rel="noopener noreferrer" className="card group flex flex-col p-6 transition hover:shadow-lift">
+          <a href={LEADS_URL} {...(LEADS_EXT ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="card group flex flex-col p-6 transition hover:shadow-lift">
             <span className="grid size-14 place-items-center rounded-2xl bg-sky-50 text-sky-700"><Users size={28} /></span>
             <h2 className="mt-4 font-display text-3xl font-semibold">Leads</h2>
             <p className="mt-1 flex-1 text-muted">Meta / Instagram leads, tele-calling, follow-ups and appointments.</p>
-            <span className="btn btn-primary mt-5 self-start">Open Leads <ExternalLink size={16} /></span>
+            <span className="btn btn-primary mt-5 self-start">Open Leads {LEADS_EXT ? <ExternalLink size={16} /> : <ArrowRight size={16} className="transition group-hover:translate-x-0.5" />}</span>
           </a>
         ) : (
           <Disabled icon={Users} title="Leads" text={state.status === 'no-access' ? state.reason : 'Checking…'} />
