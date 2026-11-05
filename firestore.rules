@@ -215,6 +215,8 @@ service cloud.firestore {
     }
     match /{col}/{id} {
       // only registered Job Work users can read (not just anyone who can receive an OTP)
+      // Sales staff can read the design master (one catalogue for Sales + Job Work)
+      allow read: if col == 'jw_designs' && isStaff();
       allow read: if col.matches('jw_.*') && col != 'jw_users' && jwIn()
                   && (col != 'jw_payments' || jwHas('ledger'))
                   && (col != 'jw_costs' || jwHas('rates'));

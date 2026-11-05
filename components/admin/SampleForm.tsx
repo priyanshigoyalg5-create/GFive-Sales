@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
 import {
   ImagePlus, X, Star, ChevronLeft, ChevronRight, Plus, Loader2, CheckCircle2, Copy, MessageCircle, ExternalLink, Sparkles, Clapperboard,
 } from 'lucide-react';
@@ -34,6 +34,24 @@ interface ColorRow {
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+/** Design numbers (and photos) already in Job Work / Success ERP — one catalogue for Sales + production. */
+interface JwDesign {
+  design: string;
+  desc?: string;
+  ph?: string; // small photo taken in Job Work (data URL)
+}
+const normNo = (v: string) => String(v || '').toUpperCase().replace(/[\s-]/g, '');
+const PREFIX_CAT: Record<string, string> = { SD: 'shudh', RZ: 'rozana', MH: 'maharani', TY: 'tyohaar' };
+function useJwDesigns() {
+  const [list, setList] = useState<JwDesign[]>([]);
+  useEffect(() => {
+    getDocs(collection(db, 'jw_designs'))
+      .then((sn) => setList(sn.docs.map((d) => d.data() as JwDesign).filter((d) => d && d.design)))
+      .catch(() => {}); // not allowed / offline: the form still works
+  }, []);
+  return list;
+}
+
 export default function SampleForm({ initial }: { initial?: Sample }) {
   const router = useRouter();
   const { profile, can } = useAuth();
@@ -41,6 +59,7 @@ export default function SampleForm({ initial }: { initial?: Sample }) {
   const team = useStaffList(forOthers);
   const [ownerUid, setOwnerUid] = useState(''); // '' = me
   const { samples } = useSamples();
+  const jwDesigns = useJwDesigns();
   const editing = !!initial;
 
   const [photos, setPhotos] = useState<Photo[]>(() =>
@@ -81,6 +100,29 @@ export default function SampleForm({ initial }: { initial?: Sample }) {
       samples.find((s) => !s.isTrashed && s.id !== initial?.id && String(s.designNumber).trim().toLowerCase() === designNumber.trim().toLowerCase()),
     [samples, designNumber, initial?.id],
   );
+
+  const jwMatch = useMemo(() => {
+    const n = normNo(designNumber);
+    return n ? jwDesigns.find((d) => normNo(d.design) === n) || null : null;
+  }, [jwDesigns, designNumber]);
+  const onDesignNumber = (v: string) => {
+    setDesignNumber(v);
+    const n = normNo(v);
+    if (!category && PREFIX_CAT[n.slice(0, 2)]) setCategory(normCategory(PREFIX_CAT[n.slice(0, 2)]));
+    const m = jwDesigns.find((d) => normNo(d.design) === n);
+    if (m?.desc && !description) setDescription(m.desc);
+  };
+  const applyProductionPhoto = async () => {
+    if (!jwMatch?.ph) return;
+    try {
+      const b = await (await fetch(jwMatch.ph)).blob();
+      const f = new File([b], `Design_${normNo(designNumber)}.jpg`, { type: b.type || 'image/jpeg' });
+      setPhotos((p) => [...p, { id: uid(), file: f, preview: jwMatch.ph! }]);
+      setErrors((e) => ({ ...e, photos: '' }));
+    } catch {
+      /* ignore */
+    }
+  };
 
   // ---------------- photos
   const addFiles = (files: FileList | File[] | null) => {
@@ -354,7 +396,22 @@ export default function SampleForm({ initial }: { initial?: Sample }) {
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
               <span className="field-label">Design no. *</span>
-              <input className="input" value={designNumber} onChange={(e) => setDesignNumber(e.target.value)} placeholder="e.g. SD11070" />
+              <input className="input" list="jw-design-list" value={designNumber} onChange={(e) => onDesignNumber(e.target.value)} placeholder="e.g. SD11070" />
+              <datalist id="jw-design-list">
+                {jwDesigns.slice(0, 3000).map((d) => (
+                  <option key={d.design} value={d.design}>{d.desc || ''}</option>
+                ))}
+              </datalist>
+              {jwMatch && (
+                <span className="mt-1 block text-xs text-leaf-800">
+                  In Job Work / ERP{jwMatch.desc ? ` · ${jwMatch.desc}` : ''}
+                  {jwMatch.ph && !photos.some((p) => p.preview === jwMatch.ph) && (
+                    <button type="button" className="ml-2 underline" onClick={applyProductionPhoto}>
+                      Use production photo
+                    </button>
+                  )}
+                </span>
+              )}
               {errors.designNumber && <span className="mt-1 block text-xs text-red-700">{errors.designNumber}</span>}
               {duplicate && <span className="mt-1 block text-xs text-amber-700">A design with this number already exists.</span>}
             </label>
