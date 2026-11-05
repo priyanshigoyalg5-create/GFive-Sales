@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import type { ConfirmationResult, User } from 'firebase/auth';
-import { ArrowRight, Factory, Loader2, LogOut, ShieldAlert, ShoppingBag, Smartphone } from 'lucide-react';
+import { ArrowRight, Factory, Loader2, LogOut, ShieldAlert, ShoppingBag, Smartphone, Users, ExternalLink } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { db } from '@/lib/firebase';
 import { JW_BOOT } from '@/lib/jobwork';
@@ -14,6 +14,8 @@ import { otpErrorMessage, sendOtp, toE164 } from '@/lib/phone-auth';
 type Jw = { status: 'checking' } | { status: 'yes'; name: string } | { status: 'no' } | { status: 'nophone' };
 
 /** After login: one place to choose GFive Sales or GFive Job Work (production). */
+const LEADS_URL = process.env.NEXT_PUBLIC_LEADS_URL || 'https://gfive-lead.web.app';
+
 export default function StartPage() {
   const { state, profile, signOut } = useAuth();
   const router = useRouter();
@@ -65,7 +67,7 @@ export default function StartPage() {
   return (
     <div className="min-h-screen bg-cream">
       <header className="bg-weave text-ivory">
-        <div className="mx-auto flex max-w-4xl items-center gap-4 px-5 py-6">
+        <div className="mx-auto flex max-w-5xl items-center gap-4 px-5 py-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo-round.png" width={447} height={447} alt="GFive" className="size-14 rounded-full ring-1 ring-gold-400/50" />
           <div className="min-w-0 flex-1">
@@ -79,7 +81,7 @@ export default function StartPage() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-4xl gap-5 px-5 py-8 sm:grid-cols-2">
+      <main className="mx-auto grid max-w-5xl gap-5 px-5 py-8 sm:grid-cols-2 lg:grid-cols-3">
         {/* Sales */}
         {state.status === 'ready' ? (
           <Link href="/admin/orders" className="card group flex flex-col p-6 transition hover:shadow-lift">
@@ -106,6 +108,18 @@ export default function StartPage() {
           <Disabled icon={Factory} title="Job Work" text={`Your mobile ${myPhone} is not added in Job Work. Ask a super admin to add it (Job Work → More → Users).`} />
         ) : (
           <Disabled icon={Factory} title="Job Work" text="Checking…" />
+        )}
+
+        {/* Leads (separate app, opens in a new tab) */}
+        {state.status === 'ready' ? (
+          <a href={LEADS_URL} target="_blank" rel="noopener noreferrer" className="card group flex flex-col p-6 transition hover:shadow-lift">
+            <span className="grid size-14 place-items-center rounded-2xl bg-sky-50 text-sky-700"><Users size={28} /></span>
+            <h2 className="mt-4 font-display text-3xl font-semibold">Leads</h2>
+            <p className="mt-1 flex-1 text-muted">Meta / Instagram leads, tele-calling, follow-ups and appointments.</p>
+            <span className="btn btn-primary mt-5 self-start">Open Leads <ExternalLink size={16} /></span>
+          </a>
+        ) : (
+          <Disabled icon={Users} title="Leads" text={state.status === 'no-access' ? state.reason : 'Checking…'} />
         )}
       </main>
     </div>
