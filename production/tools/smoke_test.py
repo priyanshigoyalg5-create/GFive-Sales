@@ -203,13 +203,25 @@ with sync_playwright() as p:
     # ---- tab order, no sideways scroll, ERP jobber ledger
     pg.select_option("#drole","super"); pg.wait_for_timeout(200)
     tb=[x.inner_text() for x in pg.locator("nav button").all()]
-    chk("tab order as on paper",tb==["Inward","Sample TNA","TNA","Issue","Receive","Alter","Delivery","Cost","Balance","Stock","Ledger","Masters","More"])
+    chk("tab order as on paper",tb==["Inward","Sample TNA","TNA","Issue","Receive","Alter","Delivery","Cost","Balance","Stock","Ledger","Catalogue","Masters","More"])
     chk("all tabs visible without sideways scroll",pg.evaluate("(()=>{const n=document.getElementById('nav');return n.scrollWidth<=n.clientWidth+1})()"))
     jrows=[[None,"Ledger Name","Group Name","GSTIN","Agent Name","Address (Billing)","City","Pin Code","State","Pan No.","Transport","MSME","Booking Upto","Alias","Phone (Off)","Phone (Off 2)","WhatsApp No","Grade","Email","Area","Zone","Crdit Days","Parent","TDS %","SD %"],[None,"ALIM MISTRI (KATHA)","JOBBER A/C","","","BAHERA, VTC- CHHOTA JAGULIA","24 PARAGANA (N)",743294,"West Bengal","PANX","","","","","9875000000","","","GENERAL","","","",0,"",1,1.5],[None,"AFSANA GOURI (DYER)","JOBBER A/C","","","","","","","","","","","","","","","","","","",0,"",0,1.5]]
     r=pg.evaluate("rows=>jobberParse(rows)",jrows)
     chk("jobber ledger parsed (address, pin, TDS, SD, category; no PAN)",r[0]["address"]=="BAHERA, VTC- CHHOTA JAGULIA" and r[0]["pin"]=="743294" and r[0]["tds"]==1 and r[0]["sd"]==1.5 and r[0]["proc"]=="Katha" and "pan" not in r[0] and r[1]["proc"]=="Dyeing" and r[1]["tds"]==0)
     pg.evaluate("rows=>saveJobbers(jobberParse(rows))",jrows); pg.wait_for_timeout(200)
     chk("karigar TDS 0 used in ledger maths",pg.evaluate("kRate('AFSANA GOURI (DYER)','tds')")==0 and pg.evaluate("kRate('ALIM MISTRI (KATHA)','sd')")==1.5)
+    # ---- v14 catalogue: Sales photos shared with Job Work
+    chk("sales designs appear in design list",pg.evaluate("items('designs').some(x=>x.l==='RZ0999'&&x.o.ph)") and not pg.evaluate("items('designs').some(x=>x.l==='GF0001')"))
+    chk("design photo from Sales catalogue",pg.evaluate("dph('SD11068').startsWith('data:image')"))
+    pg.locator("nav button[data-v=cat]").click(); pg.wait_for_timeout(200)
+    chk("catalogue grid shows designs",pg.locator("[data-cvd=SD11068]").count()==1 and pg.locator("[data-cvd=RZ0999]").count()==1)
+    pg.fill("#cvq","rz09"); pg.wait_for_timeout(100)
+    chk("catalogue search",pg.locator("[data-cvd]").count()==1)
+    pg.locator("[data-cvd=RZ0999]").click(); pg.wait_for_timeout(150)
+    chk("design detail with karigar + customer buttons","Send to karigar" in pg.locator(".ov").inner_text() and "order link" in pg.locator(".ov").inner_text())
+    pg.locator(".ov [data-x]").click(); pg.wait_for_timeout(100)
+    jh=pg.evaluate("jcPrint(D.orders.find(o=>o.design==='SD11068')||{design:'SD11068',colours:''})")
+    chk("job card print has design photo","<img" in jh)
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
