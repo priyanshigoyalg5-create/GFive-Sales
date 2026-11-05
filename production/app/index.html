@@ -117,6 +117,10 @@ le.className="sm";le.textContent="Checking OTP...";let r;
 try{r=await CR.confirm(c)}catch(e){le.className="bad";le.textContent="OTP wrong or expired ("+(e.code||e.message)+"). Send OTP again.";return}
 return afterLogin(r.user,le)}
 /* after any login: OTP here, or the shared login from the GFive dashboard (same Firebase account) */
+async function emailSuper(u,S){if(S&&S.email===u.email&&S.role==="super"){saveSess(S);start(S);return}
+let d=null;try{const r=await fs.collection("staff").doc(u.uid).get();d=r.exists?r.data():null}catch(e){}
+if(d&&d.role==="superadmin"&&d.active!==false){const N={phone:"",email:u.email,name:d.name||"Super admin",role:"super",perms:{}};saveSess(N);start(N);return}
+if(S)localStorage.removeItem("gf_sess");loginView(EMAILMSG,true)}
 async function afterLogin(user,le){const say=(c,t)=>{if(le){le.className=c;le.textContent=t}else if(c==="bad")loginView(t)};const ph=user.phoneNumber,isb=BOOT.includes(ph);say("sm","OTP ok. Loading your account...");let u=null;
 try{u=await Promise.race([jc("users").doc(ph).get(),new Promise((_,j)=>setTimeout(()=>j(new Error("timeout")),8000))])}
 catch(e){if(!isb){say("bad","Login ok, but database not reachable ("+(e.code||e.message)+"). Check the internet, or ask the super admin to publish the Firestore rules.");return}}
@@ -129,6 +133,7 @@ const EMAILMSG="You are signed in to GFive Sales with e-mail. To open Job Work, 
 function boot(){const S=JSON.parse(localStorage.getItem("gf_sess")||"null");$("app").innerHTML='<p class="sm" style="text-align:center;margin-top:60px">Loading...</p>';
 const un=auth.onAuthStateChanged(u=>{un();
 if(u&&u.phoneNumber){if(S&&S.phone===u.phoneNumber){saveSess(S);start(S);return}afterLogin(u,null);return}
+if(u&&u.email){emailSuper(u,S);return}
 if(!u&&S&&!navigator.onLine&&Date.now()-S.ts<36*36e5){toast("Offline: continuing the earlier login");start(S);return}
 if(S)localStorage.removeItem("gf_sess");loginView(u?EMAILMSG:"",!!u)})}
 function logout(){localStorage.removeItem("gf_sess");auth.signOut().catch(()=>{}).finally(()=>{location.href="/admin/login"})}
@@ -141,7 +146,7 @@ if(c==="users"){const me=D.users.find(u=>u.id===ME.phone);if(me&&!BOOT.includes(
 if(!document.querySelector(".ov"))refresh()},e=>{})})}
 shell()}
 function tabs(){const t=[],A=can("add");if(A)t.push(["inward","Inward"]);t.push(["sample","Sample TNA"],["tna","TNA"]);if(A)t.push(["issues","Issue"],["receipts","Receive"],["alters","Alter"],["deliveries","Delivery"]);if(can("rates"))t.push(["cost","Cost"]);t.push(["bal","Balance"],["stock","Stock"]);if(can("ledger"))t.push(["ledger","Ledger"]);t.push(["mast","Masters"],["more","More"]);return t}
-function shell(){$("app").innerHTML='<div class="bar"><div><h1>GFive Job-Work</h1><span class="chip">'+esc(ME.name)+" | "+ME.role+'</span> <span class="chip">v13.4</span> <span class="chip" id="net"></span> <a class="btn s" style="text-decoration:none;display:inline-block;margin-top:4px" href="/start" title="GFive Dashboard">Home · Sales</a></div><div style="white-space:nowrap"><button class="btn s o" data-act="zm" data-v="-">A-</button> <button class="btn s o" data-act="zm" data-v="+">A+</button></div></div><nav id="nav"></nav><div id="F"></div><div id="L"></div>';draw()}
+function shell(){$("app").innerHTML='<div class="bar"><div><h1>GFive Job-Work</h1><span class="chip">'+esc(ME.name)+" | "+ME.role+'</span> <span class="chip">v13.5</span> <span class="chip" id="net"></span> <a class="btn s" style="text-decoration:none;display:inline-block;margin-top:4px" href="/start" title="GFive Dashboard">Home · Sales</a></div><div style="white-space:nowrap"><button class="btn s o" data-act="zm" data-v="-">A-</button> <button class="btn s o" data-act="zm" data-v="+">A+</button></div></div><nav id="nav"></nav><div id="F"></div><div id="L"></div>';draw()}
 function net(){const n=$("net");if(!n)return;const p=Object.values(pendCols).some(x=>x);n.textContent=(navigator.onLine?"Online":"Offline")+(p?" | waiting to sync":"");n.className="chip "+(navigator.onLine&&!p?"ok":"bad")}
 addEventListener("online",net);addEventListener("offline",net);
 function draw(){$("nav").innerHTML=tabs().map(t=>'<button class="'+(t[0]===TAB?"on":"")+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+"</button>").join("");$("F").innerHTML=formView();if($("f_total")&&$("f_total").value&&typeof calcMtr==="function")calcMtr("total");lists();net()}
@@ -438,7 +443,7 @@ h+=a.length?a.slice(0,150).map(x=>'<div class="it '+cc(x.n)+'">'+(x.ph?'<img cla
 else{const P={};D.issues.forEach(x=>{const k=x.proc||"-",e=P[k]=P[k]||{i:0,r:0,ks:{}};e.i+=num(x.qty);const r=D.receipts.filter(y=>y.line===x.id).reduce((a,y)=>a+num(y.qty),0);e.r+=r;const pd=num(x.qty)-r;if(pd>0){const kk=x.karigar||"-";e.ks[kk]=(e.ks[kk]||0)+pd}});
 h+=Object.keys(P).map(k=>{const e=P[k];return '<div class="it '+cc(k)+'"><div class="top"><span>'+esc(k)+'</span><span class="'+(e.i-e.r>0?"bad":"ok")+'">Pending '+(e.i-e.r)+'</span></div><div class="sm">Issued '+e.i+" | Received "+e.r+"</div>"+Object.keys(e.ks).map(n=>'<div class="sm">'+esc(n)+": "+e.ks[n]+" pcs</div>").join("")+"</div>"}).join("")||'<div class="card sm">No issues yet.</div>'}
 return h}
-function moreView(){let h='<div class="card"><h2>Account</h2><div class="sm">'+esc(ME.name)+" | "+esc(ME.phone||"")+" | "+ME.role+'</div><button class="btn r" data-act="logout">Logout</button></div>';
+function moreView(){let h='<div class="card"><h2>Account</h2><div class="sm">'+esc(ME.name)+" | "+esc(ME.phone||ME.email||"")+" | "+ME.role+'</div><button class="btn r" data-act="logout">Logout</button></div>';
 if(can("export"))h+='<div class="card"><h2>Excel / ERP</h2><p class="sm">Downloads your register format: Issue Register, Receipts, Fabric Inward and all masters.</p><button class="btn" data-act="export">Download Excel</button></div>';
 if(can("masters"))h+='<div class="card"><h2>Update from Success ERP</h2><p class="sm"><b>Item master</b> (ALL_ITEM_MASTER.xlsx): F-number fabrics (name, unit, cost rate, HSN) and design numbers. <b>Jobber ledger</b> (JOBBER_LEDGER_DETAILS.xlsx): karigar address, phone, GSTIN, TDS %, Std deduction %. Existing entries are updated, new ones added.</p><label>ERP Excel (.xlsx)</label><input id="erpf" type="file" accept=".xlsx,.xls"><button class="btn" data-act="erpitems">Update from this file</button><div class="sm" id="erps"></div></div>';
 if(ME.role==="super"){h+='<div class="card"><h2>Setup data</h2><button class="btn o" data-act="seed">Load starter masters (vendors, karigars, F-fabrics, designs)</button><div class="sm" id="sst"></div><label>Import old register (.xlsx)</label><input id="imf" type="file" accept=".xlsx"><button class="btn o" data-act="import">Import issues and receipts</button></div>';

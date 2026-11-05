@@ -202,8 +202,9 @@ service cloud.firestore {
     function jwBoot() { return jwPh() != '' && jwPh() in jwBootPhones(); }
     function jwIsUser() { return jwPh() != '' && exists(jwUserPath()); }
     function jwMe() { return get(jwUserPath()).data; }
-    function jwIn() { return jwBoot() || jwIsUser(); }
-    function jwSup() { return jwBoot() || (jwIsUser() && jwMe().get('role', '') == 'super'); }
+    // GFive Sales Super Admin (e-mail login) is also Job Work super admin
+    function jwIn() { return jwBoot() || isSuper() || jwIsUser(); }
+    function jwSup() { return jwBoot() || isSuper() || (jwIsUser() && jwMe().get('role', '') == 'super'); }
     // perms may be saved as true or 1
     function jwHas(k) { return jwSup() || (jwIsUser() && jwMe().get('perms', {}).get(k, false) in [true, 1]); }
     function jwEntries() { return ['jw_inward', 'jw_issues', 'jw_receipts', 'jw_deliveries', 'jw_orders', 'jw_alters']; }
