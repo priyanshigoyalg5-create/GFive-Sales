@@ -14,8 +14,8 @@ import { otpErrorMessage, sendOtp, toE164 } from '@/lib/phone-auth';
 type Jw = { status: 'checking' } | { status: 'yes'; name: string } | { status: 'no' } | { status: 'nophone' };
 
 /** After login: one place to choose GFive Sales or GFive Job Work (production). */
-// Leads = the Leads page of this app (same login). Set NEXT_PUBLIC_LEADS_URL only to send people to another site.
-const LEADS_URL = process.env.NEXT_PUBLIC_LEADS_URL || '/admin/leads';
+// Leads = separate app (new tab). Change the link with NEXT_PUBLIC_LEADS_URL on Vercel; '/admin/leads' = built-in page.
+const LEADS_URL = process.env.NEXT_PUBLIC_LEADS_URL || 'https://gfive-lead.web.app';
 const LEADS_EXT = /^https?:/.test(LEADS_URL);
 
 export default function StartPage() {
