@@ -39,7 +39,9 @@ export default function StartPage() {
 
   const jw: Jw = !user
     ? { status: 'checking' }
-    : !myPhone
+    : profile?.role === 'superadmin'
+      ? { status: 'yes', name: '' }
+      : !myPhone
       ? { status: 'nophone' }
       : JW_BOOT.includes(myPhone)
         ? { status: 'yes', name: '' }
