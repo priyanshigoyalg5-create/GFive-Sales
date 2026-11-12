@@ -269,6 +269,17 @@ with sync_playwright() as p:
     pg.locator(".ov [data-x]").click(); pg.wait_for_timeout(100)
     jh=pg.evaluate("jcPrint(D.orders.find(o=>o.design==='SD11068')||{design:'SD11068',colours:''})")
     chk("job card print has design photo","<img" in jh)
+    # v14.8: alteration challan with many designs
+    pg.evaluate("()=>{TAB='alters';KEEP={};draw()}"); pg.wait_for_timeout(150)
+    pg.evaluate("()=>{f_design.value='SD11068';f_karigar.value='RUSTAM';f_qty.value=2;f_challan.value='AL77'}")
+    pg.locator("[data-act=savenext]").click(); pg.wait_for_timeout(250)
+    chk("next alter keeps karigar + challan",pg.evaluate("[f_karigar.value,f_challan.value,f_design.value].join('|')")=="RUSTAM|AL77|")
+    pg.evaluate("()=>{f_design.value='RZ0999';f_qty.value=3}")
+    pg.locator("[data-act=save]").click(); pg.wait_for_timeout(250)
+    chk("2 designs on alter challan AL77",pg.evaluate("D.alters.filter(x=>x.challan==='AL77').length")==2)
+    pg.evaluate("window.print=()=>{}"); pg.evaluate("doPrint('alters',D.alters.find(x=>x.challan==='AL77').id)"); pg.wait_for_timeout(200)
+    chk("alter challan print lists both designs",pg.evaluate("(document.getElementById('pv')||document.body).innerText.includes('RZ0999')&&(document.getElementById('pv')||document.body).innerText.includes('SD11068')"))
+    pg.evaluate("()=>{const p=document.getElementById('pv');if(p)p.innerHTML='';TAB='issues';draw()}"); pg.wait_for_timeout(150)
     # v14.7: bulk design photos
     import os
     PT=os.environ.get("PHTEST","")
