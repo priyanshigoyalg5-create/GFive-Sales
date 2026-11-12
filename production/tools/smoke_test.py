@@ -99,6 +99,11 @@ with sync_playwright() as p:
     pg.locator("[data-fc=IFC1]").click(); pg.wait_for_timeout(150)
     t=pg.locator(".ov").inner_text()
     chk("fabric card shows party D.no, issue and balance","D141" in t and "D142" in t and "P900 / SD11068" in t and "7 Pcs" in t)
+    pg.locator(".ov [data-x]").click(); pg.wait_for_timeout(100)
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('inward').doc('IFC2'),{date:'2026-11-01',bill:'77',vendor:'X',fabNo:'F2001',qty:100,fabDup:'F2002',dupQty:96,fabBot:'F2003',botQty:90,unit:'Mtr',rate:100,dupRate:50,botRate:40,at:'2098'});return b.commit()}"); pg.wait_for_timeout(200)
+    chk("per-part qty in fabric stock",pg.evaluate("[2001,2002,2003].map(n=>stockFab().find(x=>x.n==='F'+n).in).join(',')")=="100,96,90")
+    chk("inward amount uses each part",pg.evaluate("inAmt(D.inward.find(x=>x.id==='IFC2'))")==100*100+96*50+90*40)
+    pg.locator("[data-fc=IFC1]").click(); pg.wait_for_timeout(150)
     pg.locator(".ov [data-i]").click(); pg.wait_for_timeout(300)
     chk("issue this fabric prefills F no",pg.evaluate("f_topFab.value")=="F1124" and pg.evaluate("TAB")=="issues")
     # v14.1: one card per challan, receive all colours at once, delete
