@@ -269,6 +269,20 @@ with sync_playwright() as p:
     pg.locator(".ov [data-x]").click(); pg.wait_for_timeout(100)
     jh=pg.evaluate("jcPrint(D.orders.find(o=>o.design==='SD11068')||{design:'SD11068',colours:''})")
     chk("job card print has design photo","<img" in jh)
+    # v14.7: bulk design photos
+    import os
+    PT=os.environ.get("PHTEST","")
+    if PT:
+        pg.route("https://api.cloudinary.com/**",lambda r:r.fulfill(status=200,content_type="application/json",body='{"secure_url":"https://res.cloudinary.com/x/image/upload/v1/t.jpg"}'))
+        pg.evaluate("()=>{D.designs.push({id:'SD11068',design:'SD11068'});window.XLSX={read:()=>({SheetNames:['s'],Sheets:{s:{}}}),utils:{sheet_to_json:()=>[['GFIVE'],['Design Name','','Image Name'],['SD-11068','','D_13379.jpg'],['RZ-334','','D_13374.jpg'],['TY-1','','NOPE.jpg']]}}}")
+        pg.locator("nav button[data-v=more]").click(); pg.wait_for_timeout(200); pg.locator("[data-act=phopen]").click(); pg.wait_for_timeout(150)
+        pg.set_input_files("#phx",{"name":"x.xls","mimeType":"application/vnd.ms-excel","buffer":b"x"})
+        pg.set_input_files("#phf",[PT+"/D_13379.jpg",PT+"/D_13374.jpg"])
+        pg.locator("#phov [data-ph]").click(); pg.wait_for_function("()=>/Done|Error/.test(phs.textContent)",timeout=20000)
+        r=pg.locator("#phr").inner_text()
+        chk("photo to existing design (SD-11068 = SD11068)",pg.evaluate("(D.designs.find(x=>x.id==='SD11068')||{}).ph||''").startswith("https://res.cloudinary"))
+        chk("new design RZ334 created with photo",pg.evaluate("!!(D.designs.find(x=>x.design==='RZ334')||{}).ph"))
+        chk("missing photo reported","TY-1" in r)
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
