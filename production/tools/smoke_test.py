@@ -92,6 +92,15 @@ with sync_playwright() as p:
     pg.locator("[data-act=save]").click(); pg.wait_for_timeout(300)
     chk("sample issue saved with sample flag",pg.evaluate("D.issues.some(x=>x.challan==='1700'&&x.sample===true&&x.qty===1)"))
     chk("issue list shows SAMPLE tag","SAMPLE" in pg.locator("#L").inner_text())
+    # v14.2: fabric card from inward
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('inward').doc('IFC1'),{date:'2026-10-22',bill:'550869',vendor:'BANKE BIHARI',fabNo:'F1124',partyDno:'D141',partyDup:'D142',qty:10,unit:'Pcs',rate:515,dupRate:520,at:'2099'});b.set(jc('issues').doc('9001-1'),{challan:'9001',date:'2026-10-25',karigar:'RUSTAM',design:'SD11068',jobCard:'P900',colour:'P1',qty:3,topFab:'F1124',dupFab:'F1124',at:'2000'});return b.commit()}")
+    pg.wait_for_timeout(200); pg.locator("nav button[data-v=inward]").click(); pg.wait_for_timeout(200)
+    chk("inward has fabric card button",pg.locator("[data-fc=IFC1]").count()==1)
+    pg.locator("[data-fc=IFC1]").click(); pg.wait_for_timeout(150)
+    t=pg.locator(".ov").inner_text()
+    chk("fabric card shows party D.no, issue and balance","D141" in t and "D142" in t and "P900 / SD11068" in t and "7 Pcs" in t)
+    pg.locator(".ov [data-i]").click(); pg.wait_for_timeout(300)
+    chk("issue this fabric prefills F no",pg.evaluate("f_topFab.value")=="F1124" and pg.evaluate("TAB")=="issues")
     # v14.1: one card per challan, receive all colours at once, delete
     chk("issue Recent: challan 1600 is one card",pg.locator("#L .it",has_text="Challan 1600").count()==1)
     pg.locator("nav button[data-v=receipts]").click(); pg.wait_for_timeout(150)
