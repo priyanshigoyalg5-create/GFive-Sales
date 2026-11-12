@@ -112,6 +112,13 @@ with sync_playwright() as p:
     pg.locator("[data-fc=IFC1]").click(); pg.wait_for_timeout(150)
     pg.locator(".ov [data-i]").click(); pg.wait_for_timeout(300)
     chk("issue this fabric prefills F no",pg.evaluate("f_topFab.value")=="F1124" and pg.evaluate("TAB")=="issues")
+    # v14.6: set rate = top + dupatta, total amount
+    pg.evaluate("()=>{TAB='inward';draw()}"); pg.wait_for_timeout(150)
+    pg.evaluate("()=>{f_qty.value=5;f_rate.value=515;f_dupRate.value=520;const s=f_isSet;s.checked=true;s.dispatchEvent(new Event('change',{bubbles:true}));f_rate.dispatchEvent(new Event('input',{bubbles:true}))}")
+    tt=pg.evaluate("f_intot.innerText")
+    chk("set rate 1035 and total 5175 shown","1,035" in tt and "5,175" in tt)
+    chk("set F no cost = top + dupatta rate",pg.evaluate("inRate({fabNo:'F1',fabDup:'F1',rate:515,dupRate:520},'F1')")==1035)
+    pg.evaluate("()=>{TAB='issues';draw()}"); pg.wait_for_timeout(150)
     # v14.1: one card per challan, receive all colours at once, delete
     chk("issue Recent: challan 1600 is one card",pg.locator("#L .it",has_text="Challan 1600").count()==1)
     pg.locator("nav button[data-v=receipts]").click(); pg.wait_for_timeout(150)
