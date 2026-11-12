@@ -47,7 +47,7 @@ const snap=n=>({docs:Object.keys(DB[n]).map(id=>({id,data:()=>DB[n][id]})),metad
 const fire=n=>(L[n]||[]).forEach(cb=>cb(snap(n)));
 const ref=(n,id)=>({_n:n,_i:id,set(v,o){DB[n][id]=o&&o.merge?Object.assign({},DB[n][id]||{},v):v;fire(n);return Promise.resolve()},get(){return Promise.resolve({exists:!!DB[n][id],id,data:()=>DB[n][id]})},delete(){delete DB[n][id];fire(n);return Promise.resolve()}});
 const fsx={enablePersistence(){return Promise.resolve()},collection(n){n=String(n).replace(/^jw_/,"");DB[n]=DB[n]||{};return{onSnapshot(a,b){const cb=typeof a==="function"?a:b;(L[n]=L[n]||[]).push(cb);cb(snap(n));return()=>{}},doc(id){return ref(n,id)}}},
-batch(){const ops=[];return{set(r,v,o){ops.push([r,v,o])},commit(){const t={};ops.forEach(x=>{const r=x[0];DB[r._n][r._i]=x[2]&&x[2].merge?Object.assign({},DB[r._n][r._i]||{},x[1]):x[1];t[r._n]=1});Object.keys(t).forEach(fire);return Promise.resolve()}}}};
+batch(){const ops=[];return{set(r,v,o){ops.push([r,v,o])},delete(r){ops.push([r,null,null,1])},commit(){const t={};ops.forEach(x=>{const r=x[0];if(x[3])delete DB[r._n][r._i];else DB[r._n][r._i]=x[2]&&x[2].merge?Object.assign({},DB[r._n][r._i]||{},x[1]):x[1];t[r._n]=1});Object.keys(t).forEach(fire);return Promise.resolve()}}}};
 const au={signOut(){return Promise.resolve()},currentUser:null};
 window.firebase={initializeApp(){},auth:Object.assign(()=>au,{RecaptchaVerifier:function(){this.clear=()=>{}}}),firestore:()=>fsx};
 })();
