@@ -48,6 +48,10 @@ try {
 }
 if (!boot.length) console.warn('[build-production] NEXT_PUBLIC_JW_BOOT_PHONES is empty — no Job Work super admin can log in.');
 html = html.replace('/*BOOT*/[]/*BOOT*/', JSON.stringify(boot)).replace('/*USERS*/[]/*USERS*/', JSON.stringify(users));
+// Cloudinary (design photos) — same public cloud / unsigned preset as GFive Sales photos
+if (e.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || e.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET) {
+  html = html.replace(/\/\*CLD\*\/\{[^}]*\}\/\*CLD\*\//, JSON.stringify({ c: e.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'jhddliu0', p: e.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'textile_preset' }));
+}
 html = html.replace('/*CFG*/{}/*CFG*/', JSON.stringify(cfg)).replace('<head>', '<head>\n<base href="/production/">');
 fs.writeFileSync(path.join(out, 'index.html'), html);
 
