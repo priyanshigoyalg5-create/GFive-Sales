@@ -437,7 +437,7 @@ export default function SampleForm({ initial }: { initial?: Sample }) {
               {jwMatch && (
                 <span className="mt-1 block text-xs text-leaf-800">
                   In Job Work / ERP{safeText(jwMatch) ? ` · ${safeText(jwMatch)}` : ''}
-                  {Number(jwMatch.saleRate) > 0 ? ` · ERP sale rate ₹${jwMatch.saleRate}` : ''}
+                  {Number(jwMatch.saleRate) > 0 ? ` · Sale ₹${jwMatch.saleRate}` : ''}{Number(jwMatch.mrp) > 0 ? ` · MRP ₹${jwMatch.mrp}` : ''}
                   {jwMatch.ph && !photos.some((p) => p.preview === jwMatch.ph) && (
                     <button type="button" className="ml-2 underline" onClick={applyProductionPhoto}>
                       Use production photo
@@ -452,6 +452,25 @@ export default function SampleForm({ initial }: { initial?: Sample }) {
               <span className="field-label">Rate (₹ / pc) *</span>
               <input className="input" type="number" inputMode="decimal" min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="1995" />
               {errors.price && <span className="mt-1 block text-xs text-red-700">{errors.price}</span>}
+              {jwMatch &&
+                (Number(jwMatch.saleRate) > 0 || Number(jwMatch.mrp) > 0 ? (
+                  <span className="mt-1 flex flex-wrap gap-1.5 text-xs">
+                    {Number(jwMatch.saleRate) > 0 && (
+                      <button type="button" className="rounded-full bg-leaf-50 px-2 py-0.5 text-leaf-800 ring-1 ring-leaf-100" onClick={() => setPrice(String(jwMatch.saleRate))}>
+                        Use sale rate ₹{Number(jwMatch.saleRate).toLocaleString('en-IN')}
+                      </button>
+                    )}
+                    {Number(jwMatch.mrp) > 0 && (
+                      <button type="button" className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-900 ring-1 ring-amber-200" onClick={() => setPrice(String(jwMatch.mrp))}>
+                        Use MRP ₹{Number(jwMatch.mrp).toLocaleString('en-IN')}
+                      </button>
+                    )}
+                  </span>
+                ) : (
+                  <span className="mt-1 block text-xs text-amber-800">
+                    ERP rate not loaded for this design. Job Work → More → Update from Success ERP → upload ALL_ITEM_MASTER.xlsx, then reopen this page.
+                  </span>
+                ))}
             </label>
             <label className="block">
               <span className="field-label">Fabric</span>
