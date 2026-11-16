@@ -38,8 +38,16 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 interface JwDesign {
   design: string;
   desc?: string;
-  ph?: string; // small photo taken in Job Work (data URL)
+  work?: string; // ERP catalog / work type
+  saleRate?: number; // ERP sale rate (wholesale, per pc)
+  mrp?: number;
+  ph?: string; // photo from Job Work (data URL or Cloudinary URL)
 }
+/** Never show ERP cost lines ("FABRIC PCS Rs 2955…") to Sales / customers. */
+const safeText = (d: JwDesign | null | undefined) => {
+  const t = (d?.work || d?.desc || '').trim();
+  return /\bRs\.?\s?\d/i.test(t) ? '' : t;
+};
 const normNo = (v: string) => String(v || '').toUpperCase().replace(/[\s-]/g, '');
 const PREFIX_CAT: Record<string, string> = { SD: 'shudh', RZ: 'rozana', MH: 'maharani', TY: 'tyohaar' };
 function useJwDesigns() {
@@ -105,12 +113,36 @@ export default function SampleForm({ initial }: { initial?: Sample }) {
     const n = normNo(designNumber);
     return n ? jwDesigns.find((d) => normNo(d.design) === n) || null : null;
   }, [jwDesigns, designNumber]);
+  // Values filled from the ERP for the previous design no — replaced when another design is chosen,
+  // but anything the person typed themselves is never overwritten.
+  const auto = useRef({ description: '', work: '', price: '', category: '' });
   const onDesignNumber = (v: string) => {
     setDesignNumber(v);
     const n = normNo(v);
-    if (!category && PREFIX_CAT[n.slice(0, 2)]) setCategory(normCategory(PREFIX_CAT[n.slice(0, 2)]));
     const m = jwDesigns.find((d) => normNo(d.design) === n);
-    if (m?.desc && !description) setDescription(m.desc);
+    const A = auto.current;
+    const take = (cur: string, prev: string) => !cur.trim() || cur === prev;
+    const cat = PREFIX_CAT[n.slice(0, 2)] ? normCategory(PREFIX_CAT[n.slice(0, 2)]) : '';
+    if (cat && take(category, A.category)) {
+      setCategory(cat);
+      A.category = cat;
+    }
+    const d = ''; // the ERP has no customer description — Work below gets the ERP work type
+    // old ERP cost text ("FABRIC PCS Rs 2955…") must never stay in a customer-facing description
+    if (take(description, A.description) || /\bRs\.?\s?\d/i.test(description)) {
+      setDescription(d);
+      A.description = d;
+    }
+    const w = m?.work || '';
+    if (take(work, A.work)) {
+      setWork(w);
+      A.work = w;
+    }
+    const r = m && Number(m.saleRate) > 0 ? String(m.saleRate) : '';
+    if (take(price, A.price)) {
+      setPrice(r);
+      A.price = r;
+    }
   };
   const applyProductionPhoto = async () => {
     if (!jwMatch?.ph) return;
@@ -399,12 +431,13 @@ export default function SampleForm({ initial }: { initial?: Sample }) {
               <input className="input" list="jw-design-list" value={designNumber} onChange={(e) => onDesignNumber(e.target.value)} placeholder="e.g. SD11070" />
               <datalist id="jw-design-list">
                 {jwDesigns.slice(0, 3000).map((d) => (
-                  <option key={d.design} value={d.design}>{d.desc || ''}</option>
+                  <option key={d.design} value={d.design}>{safeText(d)}</option>
                 ))}
               </datalist>
               {jwMatch && (
                 <span className="mt-1 block text-xs text-leaf-800">
-                  In Job Work / ERP{jwMatch.desc ? ` · ${jwMatch.desc}` : ''}
+                  In Job Work / ERP{safeText(jwMatch) ? ` · ${safeText(jwMatch)}` : ''}
+                  {Number(jwMatch.saleRate) > 0 ? ` · ERP sale rate ₹${jwMatch.saleRate}` : ''}
                   {jwMatch.ph && !photos.some((p) => p.preview === jwMatch.ph) && (
                     <button type="button" className="ml-2 underline" onClick={applyProductionPhoto}>
                       Use production photo
