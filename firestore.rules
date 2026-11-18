@@ -157,11 +157,27 @@ service cloud.firestore {
 
     // ---------------------------------------------------------------- staff
     // Private team accounts, roles and powers.
+    // Staff without e-mail: added by mobile number, profile is created on their first Mobile-OTP sign-in.
+    function myPhone() { return request.auth.token.get('phone_number', ''); }
+    function invited() { return signedIn() && myPhone() != '' && exists(/databases/$(database)/documents/staffInvites/$(myPhone())); }
+    function invite() { return get(/databases/$(database)/documents/staffInvites/$(myPhone())).data; }
+    match /staffInvites/{phone} {
+      allow read: if isSuper() || can('manageTeam') || (signedIn() && myPhone() == phone);
+      allow create, update: if isSuper()
+                            || (can('manageTeam') && request.resource.data.role == 'admin' && !('permissions' in request.resource.data));
+      allow delete: if isSuper() || can('manageTeam') || (signedIn() && myPhone() == phone);
+    }
     match /staff/{uid} {
       allow read: if isSuper() || can('manageTeam') || (signedIn() && request.auth.uid == uid);
       // Super Admin creates any role. A Sub Admin with "Add / disable Admins" creates Admins only.
       allow create: if isSuper()
                     || (isBootstrapSuper() && request.auth.uid == uid && request.resource.data.role == 'superadmin')
+                    // first Mobile-OTP sign-in of a person added by mobile number: profile copied from the invite
+                    || (signedIn() && request.auth.uid == uid && invited()
+                        && request.resource.data.role == invite().role
+                        && request.resource.data.get('permissions', {}) == invite().get('permissions', {})
+                        && request.resource.data.phone == request.auth.token.phone_number
+                        && request.resource.data.get('active', true) == true)
                     || (can('manageTeam')
                         && request.resource.data.role == 'admin'
                         && !('permissions' in request.resource.data));

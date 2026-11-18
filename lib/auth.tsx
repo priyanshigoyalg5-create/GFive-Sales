@@ -8,7 +8,7 @@ import {
   sendPasswordResetEmail,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, getAppAuth } from './firebase';
 import type { Role, StaffProfile } from './types';
 import { syncPublicStaff } from './staff';
@@ -60,6 +60,30 @@ async function loadProfile(user: User): Promise<AuthState> {
       // make sure the public profile used by customer links exists
       syncPublicStaff({ uid: user.uid, name: profile.name, whatsappNumber: profile.whatsappNumber || '', active: true }).catch(() => {});
       return { status: 'ready', user, profile };
+    }
+    // Staff added by mobile number (no e-mail): first Mobile-OTP sign-in turns the invite into the profile.
+    const phone = user.phoneNumber || '';
+    if (phone) {
+      const inv = await getDoc(doc(db, 'staffInvites', phone)).catch(() => null);
+      if (inv?.exists()) {
+        const d = inv.data() as { name?: string; role?: Role; whatsappNumber?: string; permissions?: Record<string, boolean>; createdBy?: string };
+        const role: Role = d.role === 'subadmin' || d.role === 'superadmin' ? d.role : 'admin';
+        const profile: StaffProfile = {
+          uid: user.uid,
+          name: d.name || phone,
+          email: '',
+          phone,
+          role,
+          active: true,
+          whatsappNumber: d.whatsappNumber || phone.replace(/\D/g, ''),
+          nameConfirmed: true,
+          ...(d.permissions ? { permissions: d.permissions } : {}),
+        };
+        await setDoc(ref, { ...profile, createdAt: serverTimestamp(), createdBy: d.createdBy || '' });
+        await deleteDoc(inv.ref).catch(() => {});
+        await syncPublicStaff({ uid: user.uid, name: profile.name, whatsappNumber: profile.whatsappNumber || '', active: true }).catch(() => {});
+        return { status: 'ready', user, profile };
+      }
     }
     if (SUPERADMIN_EMAILS.includes(email)) {
       const profile: StaffProfile = {

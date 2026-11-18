@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { createUserWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
-import { Crown, Loader2, UserPlus, ShieldCheck, Mail, Ban, CheckCircle2, Eye, EyeOff, MessageCircle, UserCog, ChevronDown } from 'lucide-react';
+import { Crown, Loader2, UserPlus, ShieldCheck, Mail, Ban, CheckCircle2, Eye, EyeOff, MessageCircle, UserCog, ChevronDown, Smartphone, Clock, Trash2 } from 'lucide-react';
 import { db, getSecondaryAuth } from '@/lib/firebase';
 import { useAuth, authErrorMessage, SUPERADMIN_EMAILS } from '@/lib/auth';
 import type { Role, StaffProfile } from '@/lib/types';
 import PageHeader from '@/components/admin/PageHeader';
 import { normWhatsApp, syncPublicStaff } from '@/lib/staff';
+import { toE164 } from '@/lib/phone-auth';
 import { PERMISSIONS, ROLE_LABEL, SUBADMIN_DEFAULTS, cleanPermissions, type Permission, type PermissionMap } from '@/lib/permissions';
 
 const ROLE_ORDER: Record<Role, number> = { superadmin: 0, subadmin: 1, admin: 2 };
@@ -22,7 +23,9 @@ export default function TeamPage() {
   const { profile, resetPassword, isSuper } = useAuth();
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState({ name: '', email: '', password: '', whatsapp: '', role: 'admin' as Role });
+  const [form, setForm] = useState({ name: '', email: '', password: '', whatsapp: '', mobile: '', role: 'admin' as Role });
+  const [via, setVia] = useState<'email' | 'mobile'>('email'); // how the new person signs in
+  const [invites, setInvites] = useState<{ phone: string; name: string; role: Role }[]>([]);
   const [perms, setPerms] = useState<PermissionMap>(SUBADMIN_DEFAULTS);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,10 +47,45 @@ export default function TeamPage() {
       }),
     [],
   );
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, 'staffInvites'),
+        (snap) => setInvites(snap.docs.map((d) => ({ phone: d.id, name: String(d.data().name || ''), role: (d.data().role || 'admin') as Role }))),
+        () => setInvites([]),
+      ),
+    [],
+  );
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);
+    if (via === 'mobile') {
+      const phone = toE164(form.mobile);
+      if (!phone) return setMsg({ type: 'error', text: 'Enter a valid 10-digit mobile number.' });
+      if (!creatable.includes(form.role)) return setMsg({ type: 'error', text: 'You can only add Admins.' });
+      if (staff.some((s) => s.phone === phone)) return setMsg({ type: 'error', text: 'This mobile number is already in the team.' });
+      setBusy(true);
+      try {
+        await setDoc(doc(db, 'staffInvites', phone), {
+          name: form.name.trim(),
+          phone,
+          role: form.role,
+          whatsappNumber: normWhatsApp(form.whatsapp || form.mobile),
+          ...(form.role === 'subadmin' ? { permissions: cleanPermissions(perms) } : {}),
+          createdAt: serverTimestamp(),
+          createdBy: profile?.email || profile?.phone || '',
+        });
+        setMsg({ type: 'ok', text: `${form.name} (${ROLE_LABEL[form.role]}) can now sign in: Sign-in page → Mobile OTP → ${phone.slice(3)}. No password needed.` });
+        setForm({ name: '', email: '', password: '', whatsapp: '', mobile: '', role: 'admin' });
+        setPerms(SUBADMIN_DEFAULTS);
+      } catch (err) {
+        setMsg({ type: 'error', text: (err as Error)?.message || 'Could not save.' });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (form.password.length < 6) return setMsg({ type: 'error', text: 'Password must be at least 6 characters.' });
     if (!creatable.includes(form.role)) return setMsg({ type: 'error', text: 'You can only add Admins.' });
     setBusy(true);
@@ -71,7 +109,7 @@ export default function TeamPage() {
       await syncPublicStaff({ uid: cred.user.uid, name: form.name.trim(), whatsappNumber: form.whatsapp, active: true });
       await signOut(secAuth);
       setMsg({ type: 'ok', text: `${form.name} (${ROLE_LABEL[form.role]}) can now sign in with ${form.email.trim()}. Share the password with them privately.` });
-      setForm({ name: '', email: '', password: '', whatsapp: '', role: 'admin' });
+      setForm({ name: '', email: '', password: '', whatsapp: '', mobile: '', role: 'admin' });
       setPerms(SUBADMIN_DEFAULTS);
     } catch (err) {
       setMsg({ type: 'error', text: authErrorMessage(err) });
@@ -100,7 +138,29 @@ export default function TeamPage() {
           {loading ? (
             <div className="grid place-items-center py-16"><Loader2 className="animate-spin text-leaf-700" /></div>
           ) : (
-            staff.map((s) => {
+            <>
+            {invites.map((v) => (
+              <div key={v.phone} className="flex flex-wrap items-center gap-3 p-4">
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gold-50 text-gold-600"><Clock size={18} /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{v.name || v.phone} <span className="text-xs text-muted">({ROLE_LABEL[v.role]})</span></p>
+                  <p className="text-sm text-muted">Mobile OTP · {v.phone.slice(3)} · waiting for first sign-in</p>
+                </div>
+                {(isSuper || v.role === 'admin') && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost h-9 px-3 text-red-700"
+                    onClick={async () => {
+                      if (confirm(`Remove ${v.name || v.phone}? They will not be able to sign in.`)) await deleteDoc(doc(db, 'staffInvites', v.phone));
+                    }}
+                    aria-label={`Remove ${v.name || v.phone}`}
+                  >
+                    <Trash2 size={15} /> Remove
+                  </button>
+                )}
+              </div>
+            ))}
+            {staff.map((s) => {
               const me = s.uid === profile?.uid;
               const locked = SUPERADMIN_EMAILS.includes((s.email || '').toLowerCase());
               // a Sub Admin (manageTeam) may only manage plain Admins
@@ -118,7 +178,7 @@ export default function TeamPage() {
                         {role === 'superadmin' && <Crown size={14} className="text-gold-500" />}
                         {s.active === false && <span className="rounded-full bg-red-50 px-2 text-xs text-red-700">Disabled</span>}
                       </p>
-                      <p className="truncate text-sm text-muted">{s.email}</p>
+                      <p className="truncate text-sm text-muted">{s.email || (s.phone ? `Mobile OTP · ${s.phone.slice(3)}` : '')}</p>
                       {canManage || me ? <WhatsAppEdit staff={s} /> : s.whatsappNumber ? <p className="text-xs text-muted">+{s.whatsappNumber}</p> : null}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -138,7 +198,7 @@ export default function TeamPage() {
                       ) : (
                         <span className="rounded-full bg-sand px-3 py-1 text-sm">{ROLE_LABEL[role]}</span>
                       )}
-                      {(canManage || me) && (
+                      {(canManage || me) && !!s.email && (
                         <button
                           className="btn btn-sm btn-outline"
                           onClick={async () => {
@@ -194,7 +254,8 @@ export default function TeamPage() {
                   )}
                 </div>
               );
-            })
+            })}
+            </>
           )}
         </section>
 
@@ -204,14 +265,39 @@ export default function TeamPage() {
             <span className="field-label">Name</span>
             <input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </label>
+          <div>
+            <span className="field-label">Sign in with</span>
+            <div className="grid grid-cols-2 gap-2">
+              {(['email', 'mobile'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setVia(m)}
+                  aria-pressed={via === m}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-sm ${via === m ? 'border-leaf-700 bg-leaf-50 text-leaf-800' : 'border-line bg-white'}`}
+                >
+                  {m === 'email' ? <Mail size={15} /> : <Smartphone size={15} />} {m === 'email' ? 'Email + password' : 'Mobile number (OTP)'}
+                </button>
+              ))}
+            </div>
+          </div>
+          {via === 'email' ? (
+            <label className="block">
+              <span className="field-label">Email (used to sign in)</span>
+              <input className="input" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </label>
+          ) : (
+            <label className="block">
+              <span className="field-label">Mobile number (used to sign in with OTP)</span>
+              <input className="input" type="tel" inputMode="numeric" maxLength={10} required placeholder="98xxxxxxxx" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
+              <span className="mt-1 block text-xs text-muted">No email or password needed. They open the sign-in page, choose Mobile OTP and enter this number.</span>
+            </label>
+          )}
           <label className="block">
-            <span className="field-label">Email (used to sign in)</span>
-            <input className="input" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          </label>
-          <label className="block">
-            <span className="field-label">WhatsApp number (orders from their links go here)</span>
+            <span className="field-label">WhatsApp number (orders from their links go here){via === 'mobile' ? ' — blank = same as mobile' : ''}</span>
             <input className="input" type="tel" inputMode="tel" placeholder="98xxxxxxxx" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
           </label>
+          {via === 'email' && (
           <label className="block">
             <span className="field-label">Temporary password</span>
             <div className="relative">
@@ -221,6 +307,7 @@ export default function TeamPage() {
               </button>
             </div>
           </label>
+          )}
           <div>
             <span className="field-label">Role</span>
             <div className={`grid gap-2 ${creatable.length === 3 ? 'grid-cols-3' : 'grid-cols-1'}`}>
@@ -251,7 +338,7 @@ export default function TeamPage() {
           <button className="btn btn-primary h-11 w-full" disabled={busy}>
             {busy && <Loader2 size={16} className="animate-spin" />} Create login
           </button>
-          <p className="text-xs text-muted">They can change the password later with “Forgot password” on the sign-in page.</p>
+          <p className="text-xs text-muted">{via === 'email' ? 'They can change the password later with “Forgot password” on the sign-in page.' : 'Their login starts on the first OTP sign-in.'}</p>
         </form>
       </div>
     </>

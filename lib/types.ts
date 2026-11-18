@@ -6,6 +6,7 @@ export interface StaffProfile {
   uid: string;
   name: string;
   email: string;
+  phone?: string; // +91XXXXXXXXXX — sign-in with Mobile OTP (staff without e-mail)
   role: Role;
   active: boolean;
   whatsappNumber?: string; // digits with country code; orders from this person's links open this chat
