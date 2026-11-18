@@ -6,7 +6,8 @@ import { useOrders } from '@/lib/hooks';
 import { useStaffList } from '@/lib/staff';
 import { useAuth } from '@/lib/auth';
 import { displayOrderId, orderCategory, orderSeller, orderStatus, ORDER_STATUSES, STATUS_STYLE } from '@/lib/orders';
-import { CATEGORIES, categoryName, normCategory } from '@/lib/categories';
+import { categoryName, normCategory } from '@/lib/categories';
+import { useCategories } from '@/lib/catalog-lists';
 import { formatDate, inr, tsToDate } from '@/lib/format';
 import type { Order, OrderStatus } from '@/lib/types';
 import PageHeader from '@/components/admin/PageHeader';
@@ -30,6 +31,7 @@ interface Row {
 const emptyStatus = () => Object.fromEntries(ORDER_STATUSES.map((s) => [s, { n: 0, value: 0 }])) as Row['byStatus'];
 
 export default function StaffSalesPage() {
+  const cats = useCategories();
   const { can } = useAuth();
   const { orders, loading } = useOrders();
   const staff = useStaffList(can('staffSales'));
@@ -152,7 +154,7 @@ export default function StaffSalesPage() {
         <div className="relative md:ml-auto">
           <select value={cat} onChange={(e) => setCat(e.target.value)} className="input appearance-none pr-9 md:w-48" aria-label="Category">
             <option value="">All categories</option>
-            {CATEGORIES.map((c) => (
+            {cats.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>

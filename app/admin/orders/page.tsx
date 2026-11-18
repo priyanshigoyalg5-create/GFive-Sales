@@ -11,7 +11,8 @@ import { useOrders, useSamples } from '@/lib/hooks';
 import { useSettings } from '@/lib/settings';
 import { cldThumb, digitsOnly, formatDate, inr, tsToDate } from '@/lib/format';
 import { displayOrderId, getOrderLines, orderCategory, orderSeller, orderStatus, ORDER_STATUSES, STATUS_STYLE } from '@/lib/orders';
-import { CATEGORIES, categoryName, normCategory } from '@/lib/categories';
+import { categoryName, normCategory } from '@/lib/categories';
+import { useCategories } from '@/lib/catalog-lists';
 import { useStaffList } from '@/lib/staff';
 import type { PublicStaff } from '@/lib/types';
 import { allSamplePhotos } from '@/lib/samples';
@@ -33,6 +34,7 @@ function inRange(d: Date | null, r: Range) {
 }
 
 export default function OrdersPage() {
+  const cats = useCategories();
   const { can, profile } = useAuth();
   const myUid = profile?.uid || '';
   const seeAll = can('viewAllOrders'); // Super Admin, or a Sub Admin given this power
@@ -202,7 +204,7 @@ export default function OrdersPage() {
           <div className="relative">
             <select value={catFilter} onChange={(e) => { setCatFilter(e.target.value); setSel([]); }} className="input appearance-none pr-9 md:w-44" aria-label="Category">
               <option value="">All categories</option>
-              {CATEGORIES.map((c) => (
+              {cats.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>

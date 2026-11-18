@@ -11,13 +11,15 @@ import { cldThumb, inr } from '@/lib/format';
 import { getOrderLines } from '@/lib/orders';
 import { sampleColors, samplePhotos, sampleLink, shareSampleOnWhatsApp } from '@/lib/samples';
 import PageHeader from '@/components/admin/PageHeader';
-import { CATEGORIES, categoryName, normCategory } from '@/lib/categories';
+import { categoryName, normCategory } from '@/lib/categories';
+import { useCategories } from '@/lib/catalog-lists';
 import type { Sample } from '@/lib/types';
 import AiStudio from '@/components/admin/AiStudio';
 import PostToSocial from '@/components/admin/PostToSocial';
 import Lightbox from '@/components/Lightbox';
 
 export default function AdminSamplesPage() {
+  const cats = useCategories();
   const { isSuper, can, profile } = useAuth();
   const editAll = can('editAllSamples');
   const seeAllOrders = can('viewAllOrders');
@@ -110,7 +112,7 @@ export default function AdminSamplesPage() {
 
       <div className="mb-4 flex gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
         <button onClick={() => setCat('')} className={`chip shrink-0 ${!cat ? 'chip-active' : ''}`}>All categories</button>
-        {CATEGORIES.map((c) => (
+        {cats.map((c) => (
           <button key={c.id} onClick={() => setCat(cat === c.id ? '' : c.id)} className={`chip shrink-0 ${cat === c.id ? 'chip-active' : ''}`}>
             {c.name} <span className="opacity-60">{base.filter((s) => normCategory(s.category) === c.id).length}</span>
           </button>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { arrayUnion, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
+import { CATEGORIES, slugCategory } from './categories';
 
 /** Shared pick-lists for the Add-design form (fabric names, work types, extra categories): catalogLists/{kind}.items */
 export type ListKind = 'fabrics' | 'works' | 'categories';
@@ -35,4 +36,15 @@ export function uniqSorted(...lists: (string | undefined | null)[][]): string[] 
     if (t && !m.has(t.toLowerCase())) m.set(t.toLowerCase(), t);
   });
   return [...m.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** The 4 fixed design categories + the ones added from the Add-design form. */
+export function useCategories(): { id: string; name: string }[] {
+  const { items } = useCatalogList('categories');
+  const out: { id: string; name: string }[] = CATEGORIES.map((c) => ({ id: c.id as string, name: c.name as string }));
+  items.forEach((n) => {
+    const id = slugCategory(n);
+    if (id && !out.some((c) => c.id === id || c.name.toLowerCase() === n.toLowerCase())) out.push({ id, name: n });
+  });
+  return out;
 }
