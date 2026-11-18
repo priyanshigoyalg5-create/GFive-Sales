@@ -114,6 +114,11 @@ service cloud.firestore {
     }
 
     // Company details shown on customer page & invoices.
+    // Pick-lists of the Add-design form (fabric names, work types, extra design categories)
+    match /catalogLists/{kind} {
+      allow read: if true;
+      allow write: if isStaff() && kind in ['fabrics', 'works', 'categories'];
+    }
     match /settings/{id} {
       allow read: if true;
       // settings/leads (who receives new leads) may also be changed by lead managers

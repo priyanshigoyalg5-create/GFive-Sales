@@ -15,7 +15,9 @@ import { uploadImage } from '@/lib/upload';
 import { cldThumb } from '@/lib/format';
 import { sampleColors, samplePhotos, sampleLink, shareSampleOnWhatsApp } from '@/lib/samples';
 import type { Sample } from '@/lib/types';
-import { CATEGORIES, normCategory } from '@/lib/categories';
+import { CATEGORIES, categoryName, normCategory, slugCategory } from '@/lib/categories';
+import { useCatalogList, uniqSorted } from '@/lib/catalog-lists';
+import PickField from '@/components/admin/PickField';
 import AiStudio from './AiStudio';
 import Lightbox from '@/components/Lightbox';
 
@@ -100,8 +102,16 @@ export default function SampleForm({ initial }: { initial?: Sample }) {
   const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const fabrics = useMemo(() => Array.from(new Set(samples.map((s) => s.fabric).filter(Boolean))) as string[], [samples]);
-  const works = useMemo(() => Array.from(new Set(samples.map((s) => s.work).filter(Boolean))) as string[], [samples]);
+  // pick-lists: saved lists + what is already used on designs (+ ERP work types)
+  const fabricList = useCatalogList('fabrics');
+  const workList = useCatalogList('works');
+  const catList = useCatalogList('categories');
+  const fabrics = useMemo(() => uniqSorted(fabricList.items, samples.map((s) => s.fabric || '')), [fabricList.items, samples]);
+  const works = useMemo(() => uniqSorted(workList.items, samples.map((s) => s.work || ''), jwDesigns.map((d) => d.work || '')), [workList.items, samples, jwDesigns]);
+  const catNames = useMemo(
+    () => uniqSorted(CATEGORIES.map((c) => c.name), catList.items, samples.map((s) => categoryName(s.category))),
+    [catList.items, samples],
+  );
   const duplicate = useMemo(
     () =>
       designNumber.trim() &&
@@ -472,39 +482,33 @@ export default function SampleForm({ initial }: { initial?: Sample }) {
                   </span>
                 ))}
             </label>
-            <label className="block">
+            <div className="block">
               <span className="field-label">Fabric</span>
-              <input className="input" list="fabric-list" value={fabric} onChange={(e) => setFabric(e.target.value)} placeholder="e.g. Raw silk" />
-              <datalist id="fabric-list">{fabrics.map((f) => <option key={f} value={f} />)}</datalist>
-            </label>
-            <label className="block">
+              <PickField label="Fabric" value={fabric} onChange={setFabric} options={fabrics} onAdd={fabricList.add} placeholder="Choose or add fabric" />
+            </div>
+            <div className="block">
               <span className="field-label">Work</span>
-              <input className="input" list="work-list" value={work} onChange={(e) => setWork(e.target.value)} placeholder="e.g. Katha" />
-              <datalist id="work-list">{works.map((w) => <option key={w} value={w} />)}</datalist>
-            </label>
+              <PickField label="Work" value={work} onChange={setWork} options={works} onAdd={workList.add} placeholder="Choose or add work" />
+            </div>
           </div>
-          <label className="block">
+          <div className="block">
             <span className="field-label">Design category *</span>
-            <select
-              className={`input appearance-none ${errors.category ? '!border-red-600' : ''}`}
-              value={category}
-              onChange={(e) => {
-                setCategory(e.target.value);
+            <PickField
+              label="Design category"
+              value={categoryName(category)}
+              onChange={(name) => {
+                setCategory(slugCategory(name) ? normCategory(CATEGORIES.find((c) => c.name === name)?.id || slugCategory(name)) : '');
                 setErrors((x) => ({ ...x, category: '' }));
               }}
-              required
-            >
-              <option value="" disabled>
-                Select category…
-              </option>
-              {CATEGORIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              options={catNames}
+              onAdd={(name) => {
+                if (!CATEGORIES.some((c) => c.name.toLowerCase() === name.toLowerCase())) catList.add(name);
+              }}
+              invalid={!!errors.category}
+              placeholder="Select category…"
+            />
             {errors.category && <span className="mt-1 block text-xs text-red-700">{errors.category}</span>}
-          </label>
+          </div>
           <label className="block">
             <span className="field-label">Description (optional)</span>
             <textarea className="input" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Dupatta, bottom, any extra details shown to customers" />
