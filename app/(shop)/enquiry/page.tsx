@@ -8,7 +8,8 @@ import { noteVisit } from '@/lib/interest';
 import { createLead, getPublicStaff, latestSamples, usePublicSettings } from '@/lib/public-db';
 import { cldThumb, digitsOnly, inr } from '@/lib/format';
 import { samplePhotos } from '@/lib/sample-photos';
-import { CATEGORIES, categoryName, normCategory } from '@/lib/categories';
+import { categoryName, normCategory } from '@/lib/categories';
+import { useCategories } from '@/lib/catalog-lists';
 import { loadCustomer, saveCustomer } from '@/lib/customer';
 import type { PublicStaff, Sample } from '@/lib/types';
 
@@ -26,6 +27,7 @@ export default function EnquiryPage() {
 }
 
 function Enquiry() {
+  const cats = useCategories();
   const settings = usePublicSettings();
   const params = useSearchParams();
   const from = params.get('from') === 'facebook' ? 'facebook' : params.get('from') === 'instagram' ? 'instagram' : '';
@@ -111,7 +113,7 @@ function Enquiry() {
       <section className="mt-8">
         <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Collection">
           <button onClick={() => setCat('')} aria-pressed={!cat} className={`chip ${!cat ? 'chip-active' : ''}`}>All</button>
-          {CATEGORIES.map((c) => (
+          {cats.map((c) => (
             <button key={c.id} onClick={() => setCat(c.id)} aria-pressed={cat === c.id} className={`chip ${cat === c.id ? 'chip-active' : ''}`}>{c.name}</button>
           ))}
         </div>
@@ -186,7 +188,7 @@ function Enquiry() {
             <div>
               <span className="field-label">Interested in</span>
               <div className="flex flex-wrap gap-2">
-                {CATEGORIES.map((c) => {
+                {cats.map((c) => {
                   const on = f.cats.includes(c.id);
                   return (
                     <button type="button" key={c.id} aria-pressed={on} onClick={() => setF({ ...f, cats: on ? f.cats.filter((x) => x !== c.id) : [...f.cats, c.id] })} className={`chip ${on ? 'chip-active' : ''}`}>{c.name}</button>

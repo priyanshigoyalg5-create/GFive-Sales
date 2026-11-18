@@ -114,9 +114,12 @@ function mainMenu(name: string, company: string): WaPayload {
   );
 }
 
-function categoryMenu(): WaPayload {
+function categoryMenu(samples: Sample[] = []): WaPayload {
+  // the 4 fixed collections + up to 4 added from the Add-design form (only if they have designs)
+  const extra = [...new Set(samples.map((s) => normCategory(s.category)).filter((id) => id && !CATEGORIES.some((c) => c.id === id)))].slice(0, 4);
   return P.list('Kaunsi collection dekhni hai?', 'Select', [
     ...CATEGORIES.map((c) => ({ id: `cat:${c.id}:0`, title: c.name })),
+    ...extra.map((id) => ({ id: `cat:${id}:0`, title: categoryName(id).slice(0, 24) })),
     { id: 'cat:all:0', title: 'Sab naye designs' },
   ]);
 }
@@ -221,7 +224,7 @@ export async function handle(m: Incoming, contactName: string, deps: BotDeps): P
       case 'm:menu':
         return void (await say(mainMenu(name, company)));
       case 'm:new':
-        return void (await say(categoryMenu()));
+        return void (await say(categoryMenu(await store.samples().catch(() => []))));
       case 'cat':
         return sendDesigns(samples, b, Number(c) || 0, deps, say);
       case 'order': {
@@ -254,7 +257,7 @@ export async function handle(m: Incoming, contactName: string, deps: BotDeps): P
       await store.updateLead(lead.id, { designId: s.id, designNumber: String(s.designNumber), category: s.category || '' });
       return sendDesignCard(s, deps, say);
     }
-    if (/\b(rate|price|pp|kitna|catalog|catalogue|design|new|naya|naye|collection)\b/i.test(text)) return void (await say(categoryMenu()));
+    if (/\b(rate|price|pp|kitna|catalog|catalogue|design|new|naya|naye|collection)\b/i.test(text)) return void (await say(categoryMenu(await store.samples().catch(() => []))));
     if (/\b(order|status|dispatch|bilty|lr|delivery|kab)\b/i.test(text)) return sendMyOrders(phone, deps, say);
   }
   if (lead.justCreated) return void (await say(mainMenu(name, company)));
