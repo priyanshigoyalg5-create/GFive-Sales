@@ -265,6 +265,8 @@ service cloud.firestore {
       allow create, delete: if col == 'jw_payments' && jwHas('ledger');
       // opening stock and settings: master rights
       allow create, update, delete: if col in ['jw_opening', 'jw_settings'] && jwHas('masters');
+      // catalogue staff: add and edit designs (photo, fabric, mtr, rates)
+      allow create, update: if col == 'jw_designs' && jwHas('cat');
       // staff can attach a photo to a design or fabric without master rights
       allow update: if col in ['jw_designs', 'jw_fabrics'] && jwHas('add')
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ph']);
