@@ -314,6 +314,7 @@ with sync_playwright() as p:
     chk("OCR tab lists job card", "P777" in pg.locator("#L").inner_text())
     pg.locator("[data-ocr=OCR1]").click(); pg.wait_for_timeout(200)
     pg.fill("#oh_overhead","35"); pg.fill("#oc_lr","test"); pg.locator("#ocs").click(); pg.wait_for_timeout(200)
+    chk("OCR has a separate Dyeing head", pg.evaluate("OCRH.includes('dyeing')&&ocrHead('Dyeing')==='dyeing'"))
     chk("OCR override saved", pg.evaluate("ocrOf(D.orders.find(o=>o.id==='OCR1')).H.overhead")==35)
     pg.evaluate("()=>{TAB='issues';KEEP={};draw()}"); pg.wait_for_timeout(150)
     pg.evaluate("()=>{const b=fs.batch();b.set(jc('orders').doc('OCR2'),{jobCard:'P778',design:'SD11068',qty:10,colours:'P1,P2',kind:'order'});return b.commit()}"); pg.wait_for_timeout(150)
@@ -322,6 +323,18 @@ with sync_playwright() as p:
     pg.evaluate("()=>jcPicked(D.orders.find(o=>o.id==='OCR2'))"); pg.wait_for_timeout(100)
     a2=pg.evaluate("[f_jobCard.value,f_design.value,JSON.stringify(getRows().map(r=>r.colour))]")
     chk("changing job card replaces design + colours", a1[0]=="SD20001" and a2[0]=="P778" and a2[1]=="SD11068" and a2[2]=='["P1","P2"]')
+    # v14.16: catalogue photo search
+    import base64,os
+    SC=os.environ.get("SCR","/home/claude/scratch")
+    if os.path.exists(SC+"/red.png"):
+        u={k:"data:image/png;base64,"+base64.b64encode(open(SC+"/"+k+".png","rb").read()).decode() for k in ["red","blue","green"]}
+        pg.evaluate("u=>{const b=fs.batch();[['PS1','RZ0901','red'],['PS2','RZ0902','blue'],['PS3','RZ0903','green']].forEach(([id,d,c])=>{b.set(jc('designs').doc(d),{design:d,ph:u[c]});b.set(jc('orders').doc(id),{jobCard:'Q'+id,design:d,qty:5,kind:'order',topFab:'F9'+id.slice(2)})});return b.commit()}",u); pg.wait_for_timeout(300)
+        pg.locator("nav button[data-v=cat]").click(); pg.wait_for_timeout(200)
+        pg.locator("#cvpsf").set_input_files(SC+"/query_red.png"); pg.evaluate("()=>photoSearch(document.getElementById('cvpsf').files[0],false)")
+        pg.wait_for_function("()=>document.querySelector('#psr [data-psd]')",timeout=20000)
+        o=pg.evaluate("[...document.querySelectorAll('#psr [data-psd]')].map(e=>e.dataset.psd)")
+        chk("photo search: red photo ranks red design above blue / green", "RZ0901" in o and o.index("RZ0901")<o.index("RZ0902") and o.index("RZ0901")<o.index("RZ0903"))
+        pg.evaluate("()=>document.querySelectorAll('.ov').forEach(o=>o.remove())")
     # v14.12: rates in the design catalogue
     pg.evaluate("()=>{const d=D.designs.find(x=>x.design==='SD11068');if(d){d.saleRate=2895;d.mrp=4995}else D.designs.push({id:'SD11068',design:'SD11068',saleRate:2895,mrp:4995})}")
     h=pg.evaluate("()=>{CVQ='SD11068';const h=catGrid();CVQ='';return h}")
