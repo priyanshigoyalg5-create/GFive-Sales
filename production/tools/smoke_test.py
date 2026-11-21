@@ -269,6 +269,25 @@ with sync_playwright() as p:
     pg.locator(".ov [data-x]").click(); pg.wait_for_timeout(100)
     jh=pg.evaluate("jcPrint(D.orders.find(o=>o.design==='SD11068')||{design:'SD11068',colours:''})")
     chk("job card print has design photo","<img" in jh)
+    # v14.12: rates in the design catalogue
+    pg.evaluate("()=>{const d=D.designs.find(x=>x.design==='SD11068');if(d){d.saleRate=2895;d.mrp=4995}else D.designs.push({id:'SD11068',design:'SD11068',saleRate:2895,mrp:4995})}")
+    h=pg.evaluate("()=>{CVQ='SD11068';const h=catGrid();CVQ='';return h}")
+    chk("catalogue card shows sale rate + MRP", "Rs 1450" in h and "MRP 4995" in h)
+    chk("design master has sale rate / MRP fields", pg.evaluate("JSON.stringify(MF.designs)").count("saleRate")==1)
+    # v14.11: Issue from TNA job card fills everything
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('orders').doc('OJC9'),{jobCard:'P990',design:'SD11383',qty:30,colours:'P1,P2,P3,P5',topFab:'Mul Chanderi F-158',dupFab:'F158',kind:'order',jc:{dye:{dyer:'MAHMOOD ALAM DYING CO (DYER)'},w:[{cat:'Computer work',kar:'SHREE FASHION(COMPUTER)',rc:[]},{rc:[]}],sc:{},cut:{},st:[],pk:[]}});return b.commit()}")
+    pg.wait_for_timeout(200); pg.evaluate("()=>{TAB='issues';KEEP={};QUEUE=[];draw()}"); pg.wait_for_timeout(150)
+    pg.evaluate("()=>{const o=D.orders.find(x=>x.jobCard==='P990');f_jobCard.value=o.jobCard;fillFromJC(o)}"); pg.wait_for_timeout(150)
+    v=pg.evaluate("()=>[f_design.value,f_karigar.value,f_proc.value,f_topFab.value,JSON.stringify(getRows())]")
+    chk("job card fills design, dyer, Dyeing, F158", v[0]=="SD11383" and v[1].startswith("MAHMOOD") and v[2]=="Dyeing" and v[3]=="F158")
+    chk("colours split 8/8/7/7", v[4]=='[{"colour":"P1","qty":8},{"colour":"P2","qty":8},{"colour":"P3","qty":7},{"colour":"P5","qty":7}]')
+    # after dyeing is issued and received, the next stage is Computer work with the received pcs
+    pg.evaluate("()=>{const b=fs.batch();[['P1',8],['P2',8],['P3',7],['P5',7]].forEach((c,i)=>{b.set(jc('issues').doc('7701-'+(i+1)),{challan:'7701',jobCard:'P990',design:'SD11383',karigar:'MAHMOOD ALAM DYING CO (DYER)',proc:'Dyeing',colour:c[0],qty:c[1],at:'2001'});b.set(jc('receipts').doc('R77'+i),{line:'7701-'+(i+1),qty:c[0]==='P5'?6:c[1],date:'2026-11-20',at:'2001'})});return b.commit()}")
+    pg.wait_for_timeout(200); pg.evaluate("()=>{TAB='issues';KEEP={};draw()}"); pg.wait_for_timeout(150)
+    pg.evaluate("()=>{const o=D.orders.find(x=>x.jobCard==='P990');f_jobCard.value=o.jobCard;fillFromJC(o)}"); pg.wait_for_timeout(150)
+    v=pg.evaluate("()=>[f_karigar.value,f_proc.value,JSON.stringify(getRows().map(r=>r.qty))]")
+    chk("next stage = Computer work, received pcs per colour", v[0].startswith("SHREE") and v[1]=="Computer work" and v[2]=="[8,8,7,6]")
+    pg.evaluate("()=>{TAB='issues';KEEP={};draw()}"); pg.wait_for_timeout(100)
     # v14.8: alteration challan with many designs
     pg.evaluate("()=>{TAB='alters';KEEP={};draw()}"); pg.wait_for_timeout(150)
     pg.evaluate("()=>{f_design.value='SD11068';f_karigar.value='RUSTAM';f_qty.value=2;f_challan.value='AL77'}")
