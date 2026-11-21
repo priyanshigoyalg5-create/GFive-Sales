@@ -250,7 +250,7 @@ with sync_playwright() as p:
     # ---- tab order, no sideways scroll, ERP jobber ledger
     pg.select_option("#drole","super"); pg.wait_for_timeout(200)
     tb=[x.inner_text() for x in pg.locator("nav button").all()]
-    chk("tab order as on paper",tb==["Inward","Sample TNA","TNA","Issue","Receive","Alter","Delivery","Cost","Balance","Stock","Ledger","Catalogue","Masters","More"])
+    chk("tab order as on paper",tb==["Inward","Sample TNA","TNA","Issue","Receive","Alter","Delivery","Cost","OCR","Balance","Stock","Ledger","Catalogue","Masters","More"])
     chk("all tabs visible without sideways scroll",pg.evaluate("(()=>{const n=document.getElementById('nav');return n.scrollWidth<=n.clientWidth+1})()"))
     jrows=[[None,"Ledger Name","Group Name","GSTIN","Agent Name","Address (Billing)","City","Pin Code","State","Pan No.","Transport","MSME","Booking Upto","Alias","Phone (Off)","Phone (Off 2)","WhatsApp No","Grade","Email","Area","Zone","Crdit Days","Parent","TDS %","SD %"],[None,"ALIM MISTRI (KATHA)","JOBBER A/C","","","BAHERA, VTC- CHHOTA JAGULIA","24 PARAGANA (N)",743294,"West Bengal","PANX","","","","","9875000000","","","GENERAL","","","",0,"",1,1.5],[None,"AFSANA GOURI (DYER)","JOBBER A/C","","","","","","","","","","","","","","","","","","",0,"",0,1.5]]
     r=pg.evaluate("rows=>jobberParse(rows)",jrows)
@@ -306,6 +306,22 @@ with sync_playwright() as p:
     pg.locator("#csv").click(); pg.wait_for_timeout(200)
     chk("saved jobber rates come back", pg.evaluate("(CM={},costOf('SD20001','').jw)")==410)
     pg.evaluate("()=>document.querySelectorAll('.ov').forEach(o=>o.remove())")
+    # v14.15: OCR (order costing report) + job card change in Issue
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('orders').doc('OCR1'),{jobCard:'P777',design:'SD20001',qty:200,cutQty:200,kind:'order',orderDate:'2026-11-01'});b.set(jc('deliveries').doc('DOCR'),{date:'2026-12-20',design:'SD20001',qty:197,at:'1'});b.set(jc('designs').doc('SD20001'),{design:'SD20001',saleRate:1100},{merge:true});return b.commit()}"); pg.wait_for_timeout(200)
+    x=pg.evaluate("()=>{const z=ocrOf(D.orders.find(o=>o.id==='OCR1'));return [z.wsp,z.dq,z.bal,Math.round(z.cost),Math.round(z.fin),z.ROWS[0].f]}")
+    chk("OCR computes WSP, dispatch, balance, cost", x[0]==1100 and x[1]==197 and x[2]==3 and x[3]>0 and x[5]=="F158")
+    pg.locator("nav button[data-v=ocr]").click(); pg.wait_for_timeout(200)
+    chk("OCR tab lists job card", "P777" in pg.locator("#L").inner_text())
+    pg.locator("[data-ocr=OCR1]").click(); pg.wait_for_timeout(200)
+    pg.fill("#oh_overhead","35"); pg.fill("#oc_lr","test"); pg.locator("#ocs").click(); pg.wait_for_timeout(200)
+    chk("OCR override saved", pg.evaluate("ocrOf(D.orders.find(o=>o.id==='OCR1')).H.overhead")==35)
+    pg.evaluate("()=>{TAB='issues';KEEP={};draw()}"); pg.wait_for_timeout(150)
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('orders').doc('OCR2'),{jobCard:'P778',design:'SD11068',qty:10,colours:'P1,P2',kind:'order'});return b.commit()}"); pg.wait_for_timeout(150)
+    pg.evaluate("()=>jcPicked(D.orders.find(o=>o.id==='OCR1'))"); pg.wait_for_timeout(100)
+    a1=pg.evaluate("[f_design.value,f_topFab.value]")
+    pg.evaluate("()=>jcPicked(D.orders.find(o=>o.id==='OCR2'))"); pg.wait_for_timeout(100)
+    a2=pg.evaluate("[f_jobCard.value,f_design.value,JSON.stringify(getRows().map(r=>r.colour))]")
+    chk("changing job card replaces design + colours", a1[0]=="SD20001" and a2[0]=="P778" and a2[1]=="SD11068" and a2[2]=='["P1","P2"]')
     # v14.12: rates in the design catalogue
     pg.evaluate("()=>{const d=D.designs.find(x=>x.design==='SD11068');if(d){d.saleRate=2895;d.mrp=4995}else D.designs.push({id:'SD11068',design:'SD11068',saleRate:2895,mrp:4995})}")
     h=pg.evaluate("()=>{CVQ='SD11068';const h=catGrid();CVQ='';return h}")

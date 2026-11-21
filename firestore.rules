@@ -240,7 +240,8 @@ service cloud.firestore {
       allow read: if col == 'jw_designs' && isStaff();
       allow read: if col.matches('jw_.*') && col != 'jw_users' && jwIn()
                   && (col != 'jw_payments' || jwHas('ledger'))
-                  && (col != 'jw_costs' || jwHas('rates'));
+                  && (col != 'jw_costs' || jwHas('rates'))
+                  && (col != 'jw_ocr' || jwHas('rates'));
       // daily entries
       allow create: if col in jwEntries() && jwHas('add');
       allow delete: if col in jwEntries() && jwHas('del');
@@ -249,7 +250,7 @@ service cloud.firestore {
       allow update, delete: if col in ['jw_vendors', 'jw_karigars', 'jw_fabrics', 'jw_designs', 'jw_categories', 'jw_alttypes', 'jw_colours', 'jw_opts'] && jwHas('masters');
       allow create: if col in ['jw_categories', 'jw_alttypes'] && jwHas('masters');
       // costing: users with the rates right
-      allow create, update, delete: if col == 'jw_costs' && jwHas('rates');
+      allow create, update, delete: if col in ['jw_costs', 'jw_ocr'] && jwHas('rates');
       // orders / samples (TNA) and alterations: staff with entry right can update dates and status
       allow update: if col in ['jw_orders', 'jw_alters'] && jwHas('add');
       // karigar payments
