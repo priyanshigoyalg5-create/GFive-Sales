@@ -295,6 +295,17 @@ with sync_playwright() as p:
     pg.evaluate("()=>designForm(null,()=>{})"); pg.wait_for_timeout(200)
     chk("design form has auto no + fabric/mtr fields", bool(pg.evaluate("f_design.value")) and pg.locator("#f_topMtr").count()==1 and pg.locator("#f_botFab").count()==1 and pg.locator("#f_design_sc").count()==1)
     pg.evaluate("()=>document.querySelectorAll('.ov').forEach(o=>o.remove())")
+    # v14.14: costing from design master + photo, only jobber rate to type
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('designs').doc('SD20001'),{design:'SD20001',topFab:'F158',topMtr:3.15,dupFab:'F158',dupMtr:2.6,botFab:'F520',botMtr:2.5});b.set(jc('inward').doc('ICST'),{date:'2026-11-01',vendor:'X',fabNo:'F158',qty:100,unit:'Mtr',rate:135,at:'1'});return b.commit()}"); pg.wait_for_timeout(200)
+    pg.evaluate("()=>cform('SD20001','')"); pg.wait_for_timeout(200)
+    v=pg.evaluate("()=>[cf_top.value,cm_top.value,cr_top.value,cf_bot.value,document.querySelectorAll('.cjr').length]")
+    chk("costing: fabric + mtr + rate from design master / inward", v[0]=="F158" and v[1]=="3.15" and v[3]=="F520" and v[4]==4)
+    pg.evaluate("()=>{costPhotoFill({jobs:[{proc:'Dyeing',rate:40},{proc:'Katha',rate:250}]},[]);const c=document.querySelectorAll('.cj');c[2].value=120;c[2].dispatchEvent(new Event('input',{bubbles:true}))}")
+    t=pg.evaluate("cres.innerText")
+    chk("costing total includes jobber rates", "Job work: Rs 410" in t)
+    pg.locator("#csv").click(); pg.wait_for_timeout(200)
+    chk("saved jobber rates come back", pg.evaluate("(CM={},costOf('SD20001','').jw)")==410)
+    pg.evaluate("()=>document.querySelectorAll('.ov').forEach(o=>o.remove())")
     # v14.12: rates in the design catalogue
     pg.evaluate("()=>{const d=D.designs.find(x=>x.design==='SD11068');if(d){d.saleRate=2895;d.mrp=4995}else D.designs.push({id:'SD11068',design:'SD11068',saleRate:2895,mrp:4995})}")
     h=pg.evaluate("()=>{CVQ='SD11068';const h=catGrid();CVQ='';return h}")
