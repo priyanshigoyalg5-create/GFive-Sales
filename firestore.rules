@@ -224,10 +224,16 @@ service cloud.firestore {
     function jwIsUser() { return jwPh() != '' && exists(jwUserPath()); }
     function jwMe() { return get(jwUserPath()).data; }
     // GFive Sales Super Admin (e-mail login) is also Job Work super admin
-    function jwIn() { return jwBoot() || isSuper() || jwIsUser(); }
+    // Staff security (jw_settings/main): staff may use Job Work only inside the working hours (India time, server clock).
+    function jwSecPath() { return /databases/$(database)/documents/jw_settings/main; }
+    function jwHm(t) { return int(t.split(':')[0]) * 60 + int(t.split(':')[1]); }
+    function jwNowMin() { return (int(request.time.toMillis() / 60000) + 330) % 1440; }
+    function jwHoursOk(s) { return !s.get('secOn', false) || (jwNowMin() >= jwHm(s.get('secFrom', '10:30')) && jwNowMin() < jwHm(s.get('secTo', '21:00'))); }
+    function jwInHours() { return !exists(jwSecPath()) || jwHoursOk(get(jwSecPath()).data); }
+    function jwIn() { return jwBoot() || isSuper() || (jwIsUser() && (jwMe().get('role', '') == 'super' || jwInHours())); }
     function jwSup() { return jwBoot() || isSuper() || (jwIsUser() && jwMe().get('role', '') == 'super'); }
     // perms may be saved as true or 1
-    function jwHas(k) { return jwSup() || (jwIsUser() && jwMe().get('perms', {}).get(k, false) in [true, 1]); }
+    function jwHas(k) { return jwSup() || (jwIsUser() && jwMe().get('perms', {}).get(k, false) in [true, 1] && jwInHours()); }
     function jwEntries() { return ['jw_inward', 'jw_issues', 'jw_receipts', 'jw_deliveries', 'jw_orders', 'jw_alters']; }
 
     match /jw_users/{phone} {
@@ -238,6 +244,8 @@ service cloud.firestore {
       // only registered Job Work users can read (not just anyone who can receive an OTP)
       // Sales staff can read the design master (one catalogue for Sales + Job Work)
       allow read: if col == 'jw_designs' && isStaff();
+      // settings stay readable so the app can show "closed now"
+      allow read: if col == 'jw_settings' && jwIsUser();
       allow read: if col.matches('jw_.*') && col != 'jw_users' && jwIn()
                   && (col != 'jw_payments' || jwHas('ledger'))
                   && (col != 'jw_costs' || jwHas('rates'))
