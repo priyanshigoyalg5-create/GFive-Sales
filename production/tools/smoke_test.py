@@ -425,6 +425,13 @@ with sync_playwright() as p:
     pg.evaluate("()=>{const b=fs.batch();b.set(jc('inward').doc('IFP'),{date:'2026-11-20',bill:'1/2696',vendor:'PEARL',fabNo:'F1310',fabDup:'F1310',qty:1,dupQty:1,unit:'Pcs',rate:660,dupRate:545,isSet:true,ph:'data:image/png;base64,BILL',at:'2097'});b.set(jc('fabrics').doc('F1310'),{fabNo:'F1310',ph:'data:image/png;base64,FAB'});return b.commit()}"); pg.wait_for_timeout(200)
     h=pg.evaluate("fabCard(D.inward.find(x=>x.id==='IFP'))")
     chk("fabric card uses F no photo", "base64,FAB" in h and "base64,BILL" not in h)
+    # v14.26: old F no shows saved photo in inward row, tap to change
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('fabrics').doc('F7777'),{fabNo:'F7777',ph:'data:image/png;base64,iVBORw0KGgo='});return b.commit()}"); pg.wait_for_timeout(200)
+    pg.evaluate("()=>{TAB='inward';draw()}"); pg.wait_for_timeout(200)
+    pg.evaluate("()=>{const e=$('f_fabNo');e.value='F7777';e.dispatchEvent(new Event('change',{bubbles:true}))}"); pg.wait_for_timeout(150)
+    chk("old F no shows saved photo in inward",pg.evaluate("!!document.querySelector('.fphb[data-fp=fabNo] img')&&!INPH.fabNo"))
+    pg.evaluate("()=>{const e=$('f_fabNo');e.value='F9999';e.dispatchEvent(new Event('change',{bubbles:true}))}"); pg.wait_for_timeout(150)
+    chk("new F no shows camera again",pg.evaluate("!document.querySelector('.fphb[data-fp=fabNo] img')"))
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
