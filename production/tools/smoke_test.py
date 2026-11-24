@@ -421,6 +421,10 @@ with sync_playwright() as p:
     chk("photo of bill fills bill lines with F no", pg.locator("#inrows [data-r]").count()==2 and pg.locator("#inrows [data-r]").nth(1).locator("[data-k=fabNo]").input_value()=="F1324")
     pg.evaluate("()=>{INROWS=[];draw()}")
     chk("stock per F no from bill lines", pg.evaluate("(stockFab().find(x=>x.n==='F1324')||{}).in")==4)
+    # v14.23: fabric card shows the F no fabric photo, not the bill photo
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('inward').doc('IFP'),{date:'2026-11-20',bill:'1/2696',vendor:'PEARL',fabNo:'F1310',fabDup:'F1310',qty:1,dupQty:1,unit:'Pcs',rate:660,dupRate:545,isSet:true,ph:'data:image/png;base64,BILL',at:'2097'});b.set(jc('fabrics').doc('F1310'),{fabNo:'F1310',ph:'data:image/png;base64,FAB'});return b.commit()}"); pg.wait_for_timeout(200)
+    h=pg.evaluate("fabCard(D.inward.find(x=>x.id==='IFP'))")
+    chk("fabric card uses F no photo", "base64,FAB" in h and "base64,BILL" not in h)
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
