@@ -384,7 +384,7 @@ with sync_playwright() as p:
     chk("super admin never locked", pg.evaluate("secCheck()") and pg.locator("#seclock").count()==0)
     pg.evaluate("()=>{ME._r=ME.role;ME.role='staff';privacyOn();secCheck()}")
     chk("staff locked outside hours", pg.locator("#seclock").count()==1 and "band hai" in pg.locator("#seclock").inner_text())
-    chk("staff: no-copy + watermark", pg.evaluate("document.body.classList.contains('nocp')") and pg.locator("#wmark").count()==1)
+    chk("staff: no-copy, no watermark", pg.evaluate("document.body.classList.contains('nocp')") and pg.locator("#wmark").count()==0)
     pg.evaluate("()=>{D.settings.find(x=>x.id==='main').secTo='23:59';D.settings.find(x=>x.id==='main').secFrom='00:00';D.settings.find(x=>x.id==='main').geoOn=true;D.settings.find(x=>x.id==='main').geo=[{name:'Office',lat:22.55,lng:88.35,r:200}];GEOW=0;GEO={st:'ok',lat:22.5502,lng:88.3501,acc:10};secCheck()}")
     chk("staff inside area + hours: open", pg.locator("#seclock").count()==0)
     pg.evaluate("()=>{GEO={st:'ok',lat:22.60,lng:88.40,acc:10};secCheck()}")
