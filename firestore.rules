@@ -270,6 +270,9 @@ service cloud.firestore {
       // staff can attach a photo to a design or fabric without master rights
       allow update: if col in ['jw_designs', 'jw_fabrics'] && jwHas('add')
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ph']);
+      // Inward entry keeps the fabric master filled (name, latest rate, vendor, bill)
+      allow update: if col == 'jw_fabrics' && jwHas('add')
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','rate','unit','vendor','lastVendor','lastBuy','lastBill','partyDno','ph','auto','fabNo']);
     }
   }
 }
