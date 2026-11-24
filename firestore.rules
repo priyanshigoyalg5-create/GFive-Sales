@@ -272,7 +272,7 @@ service cloud.firestore {
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ph']);
       // Inward entry keeps the fabric master filled (name, latest rate, vendor, bill)
       allow update: if col == 'jw_fabrics' && jwHas('add')
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','rate','unit','vendor','lastVendor','lastBuy','lastBill','partyDno','ph','auto','fabNo']);
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','rate','unit','vendor','lastVendor','lastBuy','lastBill','partyDno','ph','auto','fabNo','topRate','dupRate','botRate','onlyRate','setRate','topParty','dupParty','botParty','onlyParty','topQty','dupQty','botQty','onlyQty']);
     }
   }
 }
