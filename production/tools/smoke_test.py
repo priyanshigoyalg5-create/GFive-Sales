@@ -399,6 +399,13 @@ with sync_playwright() as p:
     pg.evaluate("()=>{MK='designs';mform(D.designs[0])}"); pg.wait_for_timeout(150)
     chk("catalogue staff can edit a design", pg.locator("#f_design").count()==1)
     pg.evaluate("()=>{document.querySelectorAll('.ov').forEach(o=>o.remove());ME.role=ME._r;ME.perms=ME._p;TAB='issues';draw()}"); pg.wait_for_timeout(150)
+    # v14.21: fabric photo per inward row → fabric master photo
+    pg.evaluate("()=>{TAB='inward';draw()}"); pg.wait_for_timeout(150)
+    chk("inward rows have photo buttons", pg.locator(".fphb").count()==4)
+    pg.locator(".fphb").first.click(); pg.locator("#fpf").set_input_files(SC+"/red.png") if os.path.exists(SC+"/red.png") else None; pg.wait_for_timeout(600)
+    pg.evaluate("()=>{if(!INPH.fabNo)INPH.fabNo='data:image/png;base64,iVBORw0KGgo=';f_vendor.value='PHOTO VENDOR';f_fabNo.value='F7777';f_qty.value=10}")
+    pg.locator("[data-act=save]").click(); pg.wait_for_timeout(500)
+    chk("fabric photo saved on inward + fabric master", pg.evaluate("!!(D.inward.find(x=>x.fabNo==='F7777')||{}).ph_fabNo") and pg.evaluate("!!fabPh('F7777')"))
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
