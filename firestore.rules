@@ -261,6 +261,8 @@ service cloud.firestore {
       allow create, update, delete: if col in ['jw_costs', 'jw_ocr'] && jwHas('rates');
       // orders / samples (TNA) and alterations: staff with entry right can update dates and status
       allow update: if col in ['jw_orders', 'jw_alters'] && jwHas('add');
+      // inward entries: staff with entry right can correct mistakes / add photos (Edit)
+      allow update: if col == 'jw_inward' && jwHas('add');
       // karigar payments
       allow create, delete: if col == 'jw_payments' && jwHas('ledger');
       // opening stock and settings: master rights
