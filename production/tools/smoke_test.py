@@ -502,6 +502,10 @@ with sync_playwright() as p:
     chk("bulk save writes costing + design master",pg.evaluate("(()=>{const c=D.costs.find(x=>x.id===sid('RZ364')),d=D.designs.find(x=>x.design==='RZ364');return !!c&&c.topFab==='F880'&&c.job.some(j=>j.r===350)&&!!d&&d.saleRate===2995&&d.dupFab==='F879'})()"))
     pg.evaluate("()=>{$('csbx').click()}")
     chk("issue rate from costing sheet",pg.evaluate("csRateFor('RZ364','Hand work','')")==350)
+    # v14.37: Opada / Uppada / Upada same fabric
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('fabrics').doc('F301'),{fabNo:'F301',name:'UPPADA SILK'});return b.commit()}"); pg.wait_for_timeout(300)
+    chk("Opada / Upada / Uppada all match",pg.evaluate("['Opada','Upada','Uppada','UPPADA silk'].every(q=>{const m=fabMatch(q);return m&&(m.f==='F301'||m.list.some(x=>x.f==='F301'))})"))
+    chk("Opada = Uppada = Upada",pg.evaluate("fabMatch('Opada').f")=="F300" and pg.evaluate("fabMatch('Uppada').f")=="F300" and pg.evaluate("fabMatch('upada').f")=="F300")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
