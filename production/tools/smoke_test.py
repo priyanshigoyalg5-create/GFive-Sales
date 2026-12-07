@@ -519,6 +519,13 @@ with sync_playwright() as p:
     pg.evaluate("()=>cform('RZ900','',null,null)"); pg.wait_for_timeout(300)
     chk("costing total in round rupees (2051 with fixed stitching 150 + overhead 50, no paisa)",pg.evaluate("/TOTAL COST per piece: <b>Rs 2,051<\\/b>/.test($('cres').innerHTML)&&!/\\.5/.test($('cres').innerText)"))
     pg.evaluate("()=>$('cx').click()")
+    # v14.41: costing photo = printed cost sheet -> names to F no, dye, finishing, extra
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('fabrics').doc('F158'),{fabNo:'F158',name:'MUL CHANDERI'});b.set(jc('fabrics').doc('F521'),{fabNo:'F521',name:'COTTON SATIN'});return b.commit()}"); pg.wait_for_timeout(300)
+    pg.evaluate("()=>cform('SD11870','',null,{design:'SD11870',parts:[{part:'top',material:'Mul Chandery',mtr:3.15,rate:135,dye:25,amount:504},{part:'dup',material:'Mul Chandery',mtr:2.6,rate:135,dye:25,amount:416},{part:'bot',material:'Cotton Satin',mtr:2.6,rate:66,dye:25,amount:237}],finishing:150,extra:50,fabricTotal:1357,jobs:[{proc:'Handwork No.1',vendor:'Abdul Kalam',rate:450}],totalCost:1807})"); pg.wait_for_timeout(400)
+    v=pg.evaluate("()=>[cf_top.value,cf_dup.value,cf_bot.value,cd_bot.value,$('cres').innerText]")
+    print(v)
+    chk("cost sheet photo: Mul Chandery->F158, Cotton Satin->F521, total 1807",v[0]=="F158" and v[1]=="F158" and v[2]=="F521" and v[3]=="25" and "1,807" in v[4])
+    pg.evaluate("()=>$('cx').click()")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
