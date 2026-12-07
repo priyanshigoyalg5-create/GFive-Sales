@@ -1,0 +1,280 @@
+rules_version = '2';
+
+// GFive Sales — Firestore security rules
+// Publish from Firebase Console → Firestore Database → Rules (paste this file),
+// or with the Firebase CLI: `firebase deploy --only firestore:rules`.
+//
+// IMPORTANT: put the Super Admin e-mail(s) in superEmails() below — the same
+// e-mails you set in NEXT_PUBLIC_SUPERADMIN_EMAILS on Vercel.
+//
+// Roles (staff/{uid}.role)
+//  • admin      = Sales Person: shared sample catalogue (edit only own samples),
+//                 ONLY orders credited to them (status / trash only), own profile.
+//  • subadmin   = admin + exactly the powers the Super Admin ticked in
+//                 staff/{uid}.permissions (see lib/permissions.ts for the keys).
+//  • superadmin = everything.
+//  Customers (not signed in): read one design, the sharing Sales Person's public
+//  name/WhatsApp, and create an order. Nothing else.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function superEmails() {
+      return ['YOUR_SUPERADMIN_EMAIL@gmail.com'];
+    }
+
+    function signedIn() { return request.auth != null; }
+    function staffPath() { return /databases/$(database)/documents/staff/$(request.auth.uid); }
+    function me() { return get(staffPath()).data; }
+    function isStaff() {
+      return signedIn() && exists(staffPath()) && me().get('active', true) != false;
+    }
+    function isBootstrapSuper() {
+      return signedIn() && request.auth.token.email != null
+        && request.auth.token.email.lower() in superEmails();
+    }
+    function isSuper() {
+      return isBootstrapSuper() || (isStaff() && me().get('role', 'admin') == 'superadmin');
+    }
+    function isAdmin() { return isStaff() && me().get('role', 'admin') == 'admin'; }
+    function isSub() { return isStaff() && me().get('role', 'admin') == 'subadmin'; }
+    // a power ticked by the Super Admin for this Sub Admin (Super Admin has all)
+    function can(p) {
+      return isSuper() || (isSub() && me().get('permissions', {}).get(p, false) == true);
+    }
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function validCategory(c) {
+      return c in ['tyohaar', 'rozana', 'maharani', 'shudh'];
+    }
+    function activePublicStaff(uid) {
+      return exists(/databases/$(database)/documents/publicStaff/$(uid))
+        && get(/databases/$(database)/documents/publicStaff/$(uid)).data.active != false;
+    }
+    function staffRole(uid) {
+      return get(/databases/$(database)/documents/staff/$(uid)).data.get('role', 'admin');
+    }
+
+    // ---------------------------------------------------------------- samples
+    // Shared catalogue: anyone can view a design (customer links).
+    match /samples/{id} {
+      allow read: if true;
+      // Admins add as themselves. A Sub Admin with "Add samples for another Admin"
+      // may put a sample in another active team member's name.
+      allow create: if (isAdmin() || can('addSamples'))
+                    && validCategory(request.resource.data.category)
+                    && request.resource.data.get('addedByUid', request.auth.uid) == request.auth.uid
+                    && (request.resource.data.createdByUid == request.auth.uid
+                        || (can('addForOthers') && activePublicStaff(request.resource.data.createdByUid)));
+      allow update: if can('editAllSamples')
+                    || (isStaff()
+                        && resource.data.createdByUid == request.auth.uid
+                        && request.resource.data.createdByUid == resource.data.createdByUid
+                        && request.resource.data.get('createdByName', '') == resource.data.get('createdByName', ''));
+      allow delete: if can('deleteSamples');
+    }
+
+    // ---------------------------------------------------------------- orders
+    match /orders/{id} {
+      // Customers create orders from a design link. The Sales Person must be a real,
+      // active team member (or empty for links without a Sales Person).
+      allow create: if request.resource.data.totalQuantity is number
+                    && request.resource.data.totalQuantity > 0
+                    && request.resource.data.firmName is string
+                    && request.resource.data.mobile is string
+                    && request.resource.data.get('status', 'Pending') == 'Pending'
+                    && request.resource.data.get('isTrashed', false) == false
+                    && (request.resource.data.get('salesPersonUid', '') == ''
+                        || activePublicStaff(request.resource.data.salesPersonUid));
+
+      // Admins see ONLY their own orders. Super Admin, and Sub Admins with the power, see all.
+      allow read: if can('viewAllOrders')
+                  || (isStaff() && resource.data.get('salesPersonUid', '') == request.auth.uid);
+
+      // Status / trash: own orders, or everyone's with "Change status of all orders".
+      // Credit (Sales Person) only with "Change Sales Person credit". Amounts never.
+      allow update: if isSuper()
+                    || (isStaff()
+                        && resource.data.get('salesPersonUid', '') == request.auth.uid
+                        && onlyChanges(['status', 'isTrashed']))
+                    || (can('viewAllOrders') && can('manageAllOrders') && onlyChanges(['status', 'isTrashed']))
+                    || (can('viewAllOrders') && can('reassignOrders')
+                        && onlyChanges(['salesPersonUid', 'salesPersonName', 'salesPerson'])
+                        && (request.resource.data.salesPersonUid == '' || activePublicStaff(request.resource.data.salesPersonUid)));
+      allow delete: if can('viewAllOrders') && can('deleteOrders');
+    }
+
+    // Order number counter: may only ever go up by exactly one.
+    match /counters/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.currentSeq == 1;
+      allow update: if request.resource.data.currentSeq == resource.data.currentSeq + 1;
+      allow delete: if false;
+    }
+
+    // Company details shown on customer page & invoices.
+    // Pick-lists of the Add-design form (fabric names, work types, extra design categories)
+    match /catalogLists/{kind} {
+      allow read: if true;
+      allow write: if isStaff() && kind in ['fabrics', 'works', 'categories'];
+    }
+    match /settings/{id} {
+      allow read: if true;
+      // settings/leads (who receives new leads) may also be changed by lead managers
+      allow write: if can('settings') || (id == 'leads' && can('manageLeads'));
+    }
+
+    // Private configuration (WhatsApp bot on/off, test numbers). The webhook reads it with admin access.
+    match /config/{id} {
+      allow read, write: if can('settings');
+    }
+    // waSessions, waInbound, gstChecks: server only (no client access).
+
+    // ---------------------------------------------------------------- leads
+    // Enquiries (website call-back, WhatsApp, Instagram, Facebook, added by team).
+    match /leads/{id} {
+      // Customers: a call-back request. It may only be given to the Sales Person behind the link.
+      allow create: if (request.resource.data.source == 'website'
+                    && request.resource.data.status == 'new'
+                    && request.resource.data.phone is string && request.resource.data.phone.size() <= 15
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 80
+                    && request.resource.data.get('message', '').size() <= 500
+                    && request.resource.data.get('gstin', '').size() <= 15
+                    && !('gstCheck' in request.resource.data)
+                    && (!('interest' in request.resource.data) || request.resource.data.interest.size() <= 3)
+                    && (request.resource.data.assignedUid == ''
+                        || activePublicStaff(request.resource.data.assignedUid))
+                    && !('createdByUid' in request.resource.data))
+                    // Team: add leads by hand (Admins only for themselves)
+                    || (isStaff()
+                        && request.resource.data.createdByUid == request.auth.uid
+                        && (can('manageLeads') || request.resource.data.assignedUid == request.auth.uid));
+      // Admins see only leads given to them; lead managers see all.
+      allow read: if can('manageLeads') || (isStaff() && resource.data.assignedUid == request.auth.uid);
+      // Admins update their own leads (status, notes, follow-up) but cannot pass them on.
+      allow update: if can('manageLeads')
+                    || (isStaff()
+                        && resource.data.assignedUid == request.auth.uid
+                        && onlyChanges(['status', 'notes', 'followUpAt', 'updatedAt']));
+      allow delete: if isSuper();
+    }
+
+    // ---------------------------------------------------------------- staff
+    // Private team accounts, roles and powers.
+    // Staff without e-mail: added by mobile number, profile is created on their first Mobile-OTP sign-in.
+    function myPhone() { return request.auth.token.get('phone_number', ''); }
+    function invited() { return signedIn() && myPhone() != '' && exists(/databases/$(database)/documents/staffInvites/$(myPhone())); }
+    function invite() { return get(/databases/$(database)/documents/staffInvites/$(myPhone())).data; }
+    match /staffInvites/{phone} {
+      allow read: if isSuper() || can('manageTeam') || (signedIn() && myPhone() == phone);
+      allow create, update: if isSuper()
+                            || (can('manageTeam') && request.resource.data.role == 'admin' && !('permissions' in request.resource.data));
+      allow delete: if isSuper() || can('manageTeam') || (signedIn() && myPhone() == phone);
+    }
+    match /staff/{uid} {
+      allow read: if isSuper() || can('manageTeam') || (signedIn() && request.auth.uid == uid);
+      // Super Admin creates any role. A Sub Admin with "Add / disable Admins" creates Admins only.
+      allow create: if isSuper()
+                    || (isBootstrapSuper() && request.auth.uid == uid && request.resource.data.role == 'superadmin')
+                    // first Mobile-OTP sign-in of a person added by mobile number: profile copied from the invite
+                    || (signedIn() && request.auth.uid == uid && invited()
+                        && request.resource.data.role == invite().role
+                        && request.resource.data.get('permissions', {}) == invite().get('permissions', {})
+                        && request.resource.data.phone == request.auth.token.phone_number
+                        && request.resource.data.get('active', true) == true)
+                    || (can('manageTeam')
+                        && request.resource.data.role == 'admin'
+                        && !('permissions' in request.resource.data));
+      allow update: if isSuper()
+                    // own name & WhatsApp only — never own role or powers
+                    || (isStaff() && request.auth.uid == uid && onlyChanges(['whatsappNumber', 'name', 'nameConfirmed']))
+                    // Sub Admin with "Add / disable Admins": enable/disable & WhatsApp of plain Admins
+                    || (can('manageTeam') && request.auth.uid != uid
+                        && resource.data.get('role', 'admin') == 'admin'
+                        && onlyChanges(['active', 'whatsappNumber']));
+      allow delete: if isSuper();
+    }
+
+    // Public part of a team profile: name + WhatsApp number that customer
+    // order links open. Single document lookups are public; listing is staff-only.
+    match /publicStaff/{uid} {
+      allow get: if true;
+      allow list: if isStaff();
+      allow create, update: if isSuper()
+                    || (isStaff()
+                        && request.auth.uid == uid
+                        && request.resource.data.uid == uid
+                        && request.resource.data.name == me().name
+                        && request.resource.data.active == true)
+                    || (can('manageTeam') && request.auth.uid != uid
+                        && request.resource.data.uid == uid
+                        && staffRole(uid) == 'admin');
+      allow delete: if isSuper();
+    }
+      // ================================================================ GFive Job-Work (production) app
+    // Static app at /production, same Firebase project, collections named jw_*.
+    // Login = mobile OTP (the same account can also have the Sales e-mail login linked).
+    // Users: jw_users/<+91mobile> {name, role: super|sub|admin|staff, perms{add,del,masters,export,rates,ledger}}.
+    // IMPORTANT: put the Job Work super admin mobiles in jwBootPhones() — same as NEXT_PUBLIC_JW_BOOT_PHONES on Vercel.
+    function jwBootPhones() { return ['+91YOUR_MOBILE_1', '+91YOUR_MOBILE_2']; }
+    function jwPh() { return request.auth != null ? request.auth.token.get('phone_number', '') : ''; }
+    function jwUserPath() { return /databases/$(database)/documents/jw_users/$(jwPh()); }
+    function jwBoot() { return jwPh() != '' && jwPh() in jwBootPhones(); }
+    function jwIsUser() { return jwPh() != '' && exists(jwUserPath()); }
+    function jwMe() { return get(jwUserPath()).data; }
+    // GFive Sales Super Admin (e-mail login) is also Job Work super admin
+    // Staff security (jw_settings/main): staff may use Job Work only inside the working hours (India time, server clock).
+    function jwSecPath() { return /databases/$(database)/documents/jw_settings/main; }
+    function jwHm(t) { return int(t.split(':')[0]) * 60 + int(t.split(':')[1]); }
+    function jwNowMin() { return (int(request.time.toMillis() / 60000) + 330) % 1440; }
+    function jwHoursOk(s) { return !s.get('secOn', false) || (jwNowMin() >= jwHm(s.get('secFrom', '10:30')) && jwNowMin() < jwHm(s.get('secTo', '21:00'))); }
+    function jwInHours() { return !exists(jwSecPath()) || jwHoursOk(get(jwSecPath()).data); }
+    function jwIn() { return jwBoot() || isSuper() || (jwIsUser() && (jwMe().get('role', '') == 'super' || jwInHours())); }
+    function jwSup() { return jwBoot() || isSuper() || (jwIsUser() && jwMe().get('role', '') == 'super'); }
+    // perms may be saved as true or 1
+    function jwHas(k) { return jwSup() || (jwIsUser() && jwMe().get('perms', {}).get(k, false) in [true, 1] && jwInHours()); }
+    function jwEntries() { return ['jw_inward', 'jw_issues', 'jw_receipts', 'jw_deliveries', 'jw_orders', 'jw_alters']; }
+
+    match /jw_users/{phone} {
+      allow read: if jwIn() || (jwPh() != '' && phone == jwPh());
+      allow write: if jwSup();
+    }
+    match /{col}/{id} {
+      // only registered Job Work users can read (not just anyone who can receive an OTP)
+      // Sales staff can read the design master (one catalogue for Sales + Job Work)
+      allow read: if col == 'jw_designs' && isStaff();
+      // settings stay readable so the app can show "closed now"
+      allow read: if col == 'jw_settings' && jwIsUser();
+      allow read: if col.matches('jw_.*') && col != 'jw_users' && jwIn()
+                  && (col != 'jw_payments' || jwHas('ledger'))
+                  && (col != 'jw_costs' || jwHas('rates'))
+                  && (col != 'jw_ocr' || jwHas('rates'));
+      // daily entries
+      allow create: if col in jwEntries() && jwHas('add');
+      allow delete: if col in jwEntries() && jwHas('del');
+      // masters: anyone who can make entries may add a new one; edit/delete needs master rights
+      allow create: if col in ['jw_vendors', 'jw_karigars', 'jw_fabrics', 'jw_designs', 'jw_colours', 'jw_opts'] && (jwHas('add') || jwHas('masters'));
+      allow update, delete: if col in ['jw_vendors', 'jw_karigars', 'jw_fabrics', 'jw_designs', 'jw_categories', 'jw_alttypes', 'jw_colours', 'jw_opts'] && jwHas('masters');
+      allow create: if col in ['jw_categories', 'jw_alttypes'] && jwHas('masters');
+      // costing: users with the rates right
+      allow create, update, delete: if col in ['jw_costs', 'jw_ocr'] && jwHas('rates');
+      // orders / samples (TNA) and alterations: staff with entry right can update dates and status
+      allow update: if col in ['jw_orders', 'jw_alters'] && jwHas('add');
+      // inward entries: staff with entry right can correct mistakes / add photos (Edit)
+      allow update: if col == 'jw_inward' && jwHas('add');
+      // karigar payments
+      allow create, delete: if col == 'jw_payments' && jwHas('ledger');
+      // opening stock and settings: master rights
+      allow create, update, delete: if col in ['jw_opening', 'jw_settings'] && jwHas('masters');
+      // catalogue staff: add and edit designs (photo, fabric, mtr, rates)
+      allow create, update: if col == 'jw_designs' && jwHas('cat');
+      // staff can attach a photo to a design or fabric without master rights
+      allow update: if col in ['jw_designs', 'jw_fabrics'] && jwHas('add')
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ph']);
+      // Inward entry keeps the fabric master filled (name, latest rate, vendor, bill)
+      allow update: if col == 'jw_fabrics' && jwHas('add')
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','rate','unit','vendor','lastVendor','lastBuy','lastBill','partyDno','ph','auto','fabNo','topRate','dupRate','botRate','onlyRate','setRate','topParty','dupParty','botParty','onlyParty','topQty','dupQty','botQty','onlyQty','aliases']);
+    }
+  }
+}
