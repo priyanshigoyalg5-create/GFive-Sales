@@ -517,7 +517,7 @@ with sync_playwright() as p:
     chk("Dye hatao removes dye",pg.evaluate("$('cd_top').value===''&&!/Dyeing \\(mtr/.test($('cres').innerHTML)"))
     pg.evaluate("()=>$('cx').click()")
     pg.evaluate("()=>cform('RZ900','',null,null)"); pg.wait_for_timeout(300)
-    chk("costing total in round rupees (1851, no paisa)",pg.evaluate("/TOTAL COST per piece: <b>Rs 1,851<\\/b>/.test($('cres').innerHTML)&&!/\\.5/.test($('cres').innerText)"))
+    chk("costing total in round rupees (2051 with fixed stitching 150 + overhead 50, no paisa)",pg.evaluate("/TOTAL COST per piece: <b>Rs 2,051<\\/b>/.test($('cres').innerHTML)&&!/\\.5/.test($('cres').innerText)"))
     pg.evaluate("()=>$('cx').click()")
     chk("no JS errors",not errs)
     if errs: print(errs)
