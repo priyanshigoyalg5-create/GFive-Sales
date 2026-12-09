@@ -571,6 +571,12 @@ with sync_playwright() as p:
     t=pg.evaluate("(document.querySelector('.csum')||{}).innerText||''")
     chk("summary shows karigar-wise issue qty and avg","Jamal 20 x 850" in t and "Nasik 50 x 450" in t and "avg 545" in t)
     pg.evaluate("()=>document.querySelectorAll('.ov').forEach(o=>o.remove())")
+    # v14.46: stitching 70 + lace/latkan 80 separate
+    v=pg.evaluate("()=>{CM={};const b=costBase('NEWDES1','');return [b.job.filter(j=>/stitch/i.test(j.p)).map(j=>j.r).join(),b.extras.filter(e=>/lace/i.test(e.n)).map(e=>e.a).join()]}")
+    chk("new costing: stitching 70 + lace/latkan 80",v==["70","80"])
+    pg.evaluate("()=>{const b=fs.batch();b.set(jc('costs').doc(sid('OLD150')),{design:'OLD150',job:[{p:'Stitching & finishing',r:150}],extras:[]});return b.commit()}"); pg.wait_for_timeout(300)
+    v=pg.evaluate("()=>{CM={};const b=costBase('OLD150','');return [b.job.filter(j=>/stitch/i.test(j.p)).map(j=>j.r).join(),b.extras.filter(e=>/lace/i.test(e.n)).map(e=>e.a).join()]}")
+    chk("old 150 stitching split into 70 + 80 (same total)",v==["70","80"])
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
