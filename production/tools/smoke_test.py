@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.on("pageerror",lambda e:errs.append(str(e))); pg.route("**/*xlsx*",lambda r:r.abort())
     pg.goto(path); pg.wait_for_timeout(700); pg.evaluate("window.print=()=>{}")
     tabs=[x.inner_text() for x in pg.locator("nav button").all()]
-    chk("super sees TNA, Cost, Ledger",all(t in tabs for t in ["TNA","Cost","Ledger"]))
+    chk("super sees TNA, Cost, Ledger",all(t in tabs for t in ["PRD TNA","Cost","Ledger"]))
     # issue with two items from a (simulated) AI result
     pg.locator("nav button",has_text="Issue").first.click()
     pg.evaluate("""()=>fillAI({challan:'1551',date:'2026-08-18',karigar:'RUSTAM',items:[{design:'sd 11071',jobCard:'P256',colour:'P53',topFab:'F158',total:5.75,qty:30,rate:425},{design:'SD-11071',jobCard:'P256',colour:'P54',topFab:'F158',total:5.75,qty:20,rate:425}]},'issues')""")
@@ -251,7 +251,7 @@ with sync_playwright() as p:
     # ---- tab order, no sideways scroll, ERP jobber ledger
     pg.select_option("#drole","super"); pg.wait_for_timeout(200)
     tb=[x.inner_text() for x in pg.locator("nav button").all()]
-    chk("tab order as on paper",tb==["Inward","Sample TNA","TNA","Issue","Receive","Alter","Delivery","Cost","OCR","Balance","Stock","Ledger","Catalogue","Masters","More"])
+    chk("tab order as on paper",tb==["Inward","Sample TNA","PRD TNA","Issue","Receive","Alter","Delivery","Cost","OCR","Balance","Stock","Ledger","Catalogue","Masters","More"])
     chk("all tabs visible without sideways scroll",pg.evaluate("(()=>{const n=document.getElementById('nav');return n.scrollWidth<=n.clientWidth+1})()"))
     jrows=[[None,"Ledger Name","Group Name","GSTIN","Agent Name","Address (Billing)","City","Pin Code","State","Pan No.","Transport","MSME","Booking Upto","Alias","Phone (Off)","Phone (Off 2)","WhatsApp No","Grade","Email","Area","Zone","Crdit Days","Parent","TDS %","SD %"],[None,"ALIM MISTRI (KATHA)","JOBBER A/C","","","BAHERA, VTC- CHHOTA JAGULIA","24 PARAGANA (N)",743294,"West Bengal","PANX","","","","","9875000000","","","GENERAL","","","",0,"",1,1.5],[None,"AFSANA GOURI (DYER)","JOBBER A/C","","","","","","","","","","","","","","","","","","",0,"",0,1.5]]
     r=pg.evaluate("rows=>jobberParse(rows)",jrows)
