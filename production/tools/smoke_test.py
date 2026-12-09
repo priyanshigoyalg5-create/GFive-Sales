@@ -640,6 +640,9 @@ with sync_playwright() as p:
     chk("Sample TNA sheet parsed: "+v,v=="1|SBS901|SD11600|KS|8|2026-08-31|P17, P18|Dyeing/Print/PAPPU//2026-09-04/2026-09-15;Hand work/JAMAL DA/1792/2026-09-12/")
     v=pg.evaluate("()=>{const t=tnaOf({jobCard:'SBS901',design:'ZZ999',qty:8,kind:'sample',tnaStatus:'UNDER HANDWORK',tnaStages:[{st:'Dyeing/Print',kar:'PAPPU',iss:'2026-09-04',rcv:'2026-09-15'},{st:'Hand work',kar:'JAMAL DA',chl:'1792',iss:'2026-09-12',rcv:''}]});return [t.status,t.st.map(g=>g.st+':'+(g.done?'done':'open')).join(',')].join('|')}")
     chk("sheet stages shown in TNA: "+v,v=="UNDER HANDWORK|Dyeing:done,Hand / Embroidery / Print:open")
+    # v14.56: round figures for pcs / mtr on screens
+    v=pg.evaluate("()=>{const d=document.createElement('div');d.innerHTML='<b>33840.020000000004</b> 2208.5 pcs | 12.4 mtr | Rs 116.07/mtr | 04.09.26';const L=document.getElementById('L');L.appendChild(d);rndNode(d);const r=d.textContent;d.remove();return r}")
+    chk("pcs / mtr rounded, rates and dates kept: "+v,v=="33840 2209 pcs | 12 mtr | Rs 116.07/mtr | 04.09.26")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
