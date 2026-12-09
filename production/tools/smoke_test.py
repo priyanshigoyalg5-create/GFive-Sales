@@ -643,6 +643,8 @@ with sync_playwright() as p:
     # v14.56: round figures for pcs / mtr on screens
     v=pg.evaluate("()=>{const d=document.createElement('div');d.innerHTML='<b>33840.020000000004</b> 2208.5 pcs | 12.4 mtr | Rs 116.07/mtr | 04.09.26';const L=document.getElementById('L');L.appendChild(d);rndNode(d);const r=d.textContent;d.remove();return r}")
     chk("pcs / mtr rounded, rates and dates kept: "+v,v=="33840 2209 pcs | 12 mtr | Rs 116.07/mtr | 04.09.26")
+    v=pg.evaluate("()=>{const d=document.createElement('div');d.textContent='Challan 100 | 2026-04-30 | at 2026-12-09T10:00';document.body.appendChild(d);rndNode(d);const r=d.textContent;d.remove();return r}")
+    chk("dates shown DD/MM/YYYY: "+v,v=="Challan 100 | 30/04/2026 | at 2026-12-09T10:00")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
