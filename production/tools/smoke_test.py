@@ -601,6 +601,12 @@ with sync_playwright() as p:
     chk("r95 rounding",pg.evaluate("[r95(3233),r95(1995),r95(1996),r95(10950),r95(2400)].join()")=="3295,1995,2095,10995,2495")
     v=pg.evaluate("(()=>{const P=pxOf({},1902);return [P.w.r,P.a.r,P.b.r].join()})()")
     chk("default WSP 70 / A 35 / B 50 rounded to 95: "+v,v=="3295,2595,2895")
+    # v14.50: photo reading shows a clear screen and the result / error
+    pg.evaluate("()=>{document.querySelectorAll('.ov').forEach(o=>o.remove());window.aiRead=async()=>{throw new Error('AI ka balance khatam hai')};cform('SD11068','')}"); pg.wait_for_timeout(300)
+    with pg.expect_file_chooser() as fc: pg.locator("#cph").click()
+    fc.value.set_files("/home/claude/scratch/blue.png"); pg.wait_for_timeout(800)
+    chk("failed photo read shows clear message",pg.evaluate("[...document.querySelectorAll('.ov')].some(o=>/Photo nahi padhi gayi/.test(o.innerText)&&/balance/.test(o.innerText))&&!document.getElementById('busyov')"))
+    pg.evaluate("()=>document.querySelectorAll('.ov').forEach(o=>o.remove())")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
