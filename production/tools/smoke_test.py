@@ -626,6 +626,13 @@ with sync_playwright() as p:
     return [O.length,O[0].kind,O[0].des||O[0].dcode,O[0].end,O[0].pr.map(p=>p.l+p.bal).join(),O[1].kind,O[1].colours,O[1].who,M[0].jcNo,J[0].jc].join('|')}""")
     chk("ERP order sheet parsed + job card matched: "+v,v=="2|order|ZQ11706|2026-12-26|Dyeing52|sample|D24,D23,D26,S23|BAHARUDDIN|PRD/000007/26-27|PRD/000007/26-27")
     pg.evaluate("()=>{JREG_ORD=[]}")
+    # v14.54: rule - from date all; older only if balance due (qty = due on that date); fabric line takes design of same challan
+    v=pg.evaluate("""()=>{JREG_ORD=[];const L=[{date:'2026-09-10',kar:'X',chl:'ISS/000010/26-27',item:'FABRIC PCS',design:'RZ-170',qty:100,bal:0,note:'',rate:50,recv:[{chl:'RCV/1',date:'2026-09-20',qty:100,rate:50}]},
+    {date:'2026-09-12',kar:'X',chl:'ISS/000011/26-27',item:'FABRIC PCS',design:'RZ-171',qty:100,bal:30,note:'',rate:50,recv:[{chl:'RCV/2',date:'2026-09-20',qty:50},{chl:'RCV/3',date:'2026-10-05',qty:20}]},
+    {date:'2026-10-03',kar:'X',chl:'ISS/000012/26-27',item:'FABRIC PCS',design:'RZ-172',qty:10,bal:2,note:'',rate:50,recv:[{chl:'RCV/4',date:'2026-10-09',qty:5}]},
+    {date:'2026-10-03',kar:'X',chl:'ISS/000012/26-27',item:'MAL CHANDARI (M)',design:'N.A',qty:40,bal:40,note:'',rate:0,recv:[]}];
+    const R=jregMap(L,'2026-10-01');return R.map(r=>[r.l.chl.slice(4,10),r.l.qty,r.rr.map(x=>x.chl+':'+x.qty).join('+'),r.old?'old':'',r.des].join(' ')).join('; ')}""")
+    chk("old due rule + ERP-ADJ + same challan design: "+v,v=="000011 50 RCV/3:20 old RZ171; 000012 10 RCV/4:5+ERP-ADJ:3  RZ172; 000012 40   RZ172")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
