@@ -613,6 +613,11 @@ with sync_playwright() as p:
     chk("650/pc on top 3 + dup 2.6 mtr = 116.07/mtr: "+v,v=="116.07,116.07")
     v=pg.evaluate("()=>{CM={};const b=costBase('PC993','');return b.rows[0].note||''}")
     chk("wrong saved rate shows warning",v.startswith("⚠") and "116.07" in v)
+    # v14.52: ERP Jobber Register parse
+    v=pg.evaluate("""()=>{const E=Array(38).fill('');const row=o=>{const r=E.slice();Object.keys(o).forEach(k=>r[k]=o[k]);return r};
+    const rows=[row({0:'GFIVE DESIGNERS COUTURE PRIVATE LIMITED'}),row({}),row({0:'Jobber Register'})].concat(Array(8).fill(0).map(()=>row({})),[row({0:'ALIM MISTRI (KATHA)'}),row({18:'RCV/001507/26-27',20:'25/11/2026',21:'2139',25:'RZ-275',29:45,32:'350.00',35:15750}),row({0:'ISS/002139/26-27',2:'02/11/2026',5:'FABRIC PCS/F-1238',8:'RZ-275',10:46,12:1,13:0}),row({27:45})]);
+    const L=jregParse(rows);return [L.length,L[0].kar,L[0].date,L[0].recv.length,L[0].recv[0].qty,jregFno(L[0].item)].join('|')}""")
+    chk("jobber register parsed: "+v,v.startswith("1|ALIM MISTRI (KATHA)|2026-11-02|1|45|F"))
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
