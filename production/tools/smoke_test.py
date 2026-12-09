@@ -633,6 +633,13 @@ with sync_playwright() as p:
     {date:'2026-10-03',kar:'X',chl:'ISS/000012/26-27',item:'MAL CHANDARI (M)',design:'N.A',qty:40,bal:40,note:'',rate:0,recv:[]}];
     const R=jregMap(L,'2026-10-01');return R.map(r=>[r.l.chl.slice(4,10),r.l.qty,r.rr.map(x=>x.chl+':'+x.qty).join('+'),r.old?'old':'',r.des].join(' ')).join('; ')}""")
     chk("old due rule + ERP-ADJ + same challan design: "+v,v=="000011 50 RCV/3:20 old RZ171; 000012 10 RCV/4:5+ERP-ADJ:3  RZ172; 000012 40   RZ172")
+    # v14.55: own Sample TNA sheet -> sample job cards with stages
+    v=pg.evaluate("""()=>{const H=['','JOB CARD NO','DESIGN NO','TYPE','STATUS','FABRIC','ISSUED SAMPLE QTY','JOB CARD ISSUE','CUTTING DATE','ISSUED DYING/ PRINT DATE','DYEING/ PRINT  KARIGAR','DYE/PRINT RCVING DATE','HAND WORK ISSUE DATE','HAND KARIGAR','CH NO','HW  RCVING DATE','FINISHING ISSUE DATE','FINISHING KARIGAR','FINISHING RCV DATE','RCVD SAMPLE QTY','C1','C2','C3'];
+    const r=['1','SBS901','SD11600(KS)','SHUDH','UNDER HANDWORK','MAL CHANDERI','4+4',46265,'04.09.26','04.09.26','PAPPU','15.09.26','12.09.26','JAMAL DA',1792,'','','','','','P17','P18','-'];
+    const T=tnaParse([H,r]);const e=T[0];return [T.length,e.jc,e.dcode,e.dtag,e.qty,e.date,e.colours,e.stages.map(x=>x.st+'/'+x.kar+'/'+x.chl+'/'+x.iss+'/'+x.rcv).join(';')].join('|')}""")
+    chk("Sample TNA sheet parsed: "+v,v=="1|SBS901|SD11600|KS|8|2026-08-31|P17, P18|Dyeing/Print/PAPPU//2026-09-04/2026-09-15;Hand work/JAMAL DA/1792/2026-09-12/")
+    v=pg.evaluate("()=>{const t=tnaOf({jobCard:'SBS901',design:'ZZ999',qty:8,kind:'sample',tnaStatus:'UNDER HANDWORK',tnaStages:[{st:'Dyeing/Print',kar:'PAPPU',iss:'2026-09-04',rcv:'2026-09-15'},{st:'Hand work',kar:'JAMAL DA',chl:'1792',iss:'2026-09-12',rcv:''}]});return [t.status,t.st.map(g=>g.st+':'+(g.done?'done':'open')).join(',')].join('|')}")
+    chk("sheet stages shown in TNA: "+v,v=="UNDER HANDWORK|Dyeing:done,Hand / Embroidery / Print:open")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
