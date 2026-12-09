@@ -645,6 +645,10 @@ with sync_playwright() as p:
     chk("pcs / mtr rounded, rates and dates kept: "+v,v=="33840 2209 pcs | 12 mtr | Rs 116.07/mtr | 04.09.26")
     v=pg.evaluate("()=>{const d=document.createElement('div');d.textContent='Challan 100 | 2026-04-30 | at 2026-12-09T10:00';document.body.appendChild(d);rndNode(d);const r=d.textContent;d.remove();return r}")
     chk("dates shown DD/MM/YYYY: "+v,v=="Challan 100 | 30/04/2026 | at 2026-12-09T10:00")
+    # v14.58: Sample TNA shows ERP SMP job cards first (newest), with count + show more
+    v=pg.evaluate("""()=>{const keep=D.orders.slice();for(let i=1;i<=150;i++)D.orders.push({id:'x'+i,jobCard:'SBS'+String(i).padStart(3,'0'),kind:'sample',design:'ZZ'+i,orderDate:'2026-08-'+String(1+i%28).padStart(2,'0')});D.orders.push({id:'smp1',jobCard:'SMP/000001/26-27',kind:'sample',design:'RZ383',orderDate:'2026-11-26'});
+    const h=tnaView('sample');D.orders=keep;return [h.includes('SMP/000001/26-27'),h.match(/<b>\\d+<\\/b> job cards[^<]*/)[0],h.includes('data-act="tmore"')].join()}""")
+    chk("Sample TNA shows SMP + count + show more: "+v,v.startswith("true,") and "ERP SMP" in v and "SBS (TNA sheet) 15" in v and v.endswith(",true"))
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
