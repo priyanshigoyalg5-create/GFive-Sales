@@ -618,6 +618,14 @@ with sync_playwright() as p:
     const rows=[row({0:'GFIVE DESIGNERS COUTURE PRIVATE LIMITED'}),row({}),row({0:'Jobber Register'})].concat(Array(8).fill(0).map(()=>row({})),[row({0:'ALIM MISTRI (KATHA)'}),row({18:'RCV/001507/26-27',20:'25/11/2026',21:'2139',25:'RZ-275',29:45,32:'350.00',35:15750}),row({0:'ISS/002139/26-27',2:'02/11/2026',5:'FABRIC PCS/F-1238',8:'RZ-275',10:46,12:1,13:0}),row({27:45})]);
     const L=jregParse(rows);return [L.length,L[0].kar,L[0].date,L[0].recv.length,L[0].recv[0].qty,jregFno(L[0].item)].join('|')}""")
     chk("jobber register parsed: "+v,v.startswith("1|ALIM MISTRI (KATHA)|2026-11-02|1|45|F"))
+    # v14.53: ERP order sheet -> PRD / Sample TNA job cards, used for issue job card match
+    v=pg.evaluate("""()=>{const H=['Ord Date','Order No','Item','Item Note','Item Group','Deal By','Ord Qty','1st Iss Bal','Final Bal','Issue Delayed','Total Prod Days','Prod End Dt (Approx)','FK','HAND','HAND Bal','HAND Rcv','HAND Dlv','KATHA','KATHA Bal','KATHA Rcv','KATHA Dlv','DYE','DYE Bal','DYE Rcv','DYE Dlv'];
+    const r=a=>{const o=Array(H.length).fill('');Object.keys(a).forEach(k=>o[H.indexOf(k)]=a[k]);return o};
+    const O=ordParse([H,r({'Ord Date':'27/11/2026','Order No':'PRD/000007/26-27','Item':'FABRIC PCS/ZQ-11706(KS - DUSTY)','Item Note':'P-29,30,31,32','Ord Qty':96,'Final Bal':96,'Total Prod Days':29,'Prod End Dt (Approx)':'26/12/2026','DYE':'Checked','DYE Bal':52,'DYE Dlv':'30/11/2026','KATHA':'Unchecked'}),r({'Ord Date':'26/11/2026','Order No':'SMP/000001/26-27','Item':'FABRIC PCS/RZ-383','Item Note':'D24,D23,D26,S23 - BAHARUDDIN','Ord Qty':8,'Final Bal':8})]);
+    const M=ordMap(O);JREG_ORD=M;const J=jregMap([{date:'2026-11-28',kar:'X',chl:'ISS/1/26-27',item:'FABRIC PCS',design:'ZQ-11706',qty:5,note:'',rate:0,recv:[]}],'2026-11-01');
+    return [O.length,O[0].kind,O[0].des||O[0].dcode,O[0].end,O[0].pr.map(p=>p.l+p.bal).join(),O[1].kind,O[1].colours,O[1].who,M[0].jcNo,J[0].jc].join('|')}""")
+    chk("ERP order sheet parsed + job card matched: "+v,v=="2|order|ZQ11706|2026-12-26|Dyeing52|sample|D24,D23,D26,S23|BAHARUDDIN|PRD/000007/26-27|PRD/000007/26-27")
+    pg.evaluate("()=>{JREG_ORD=[]}")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
