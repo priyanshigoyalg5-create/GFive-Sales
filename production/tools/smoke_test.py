@@ -655,6 +655,14 @@ with sync_playwright() as p:
     O.sort(jcSort(O));const keep=D.orders.slice();D.orders=[{id:'a',jobCard:'PRD23',kind:'order',orderDate:'2026-11-28'},{id:'b',jobCard:'PRD0012',kind:'order',orderDate:'2026-11-28',erpOrd:'PRD/000014/26-27'},{id:'c',jobCard:'PRD/000023/26-27',kind:'order',orderDate:'2026-11-28'}];
     const F=jcFixList(false).map(x=>x.from+'>'+x.to+(x.clash?'!':'')).join(',');D.orders=keep;return r.join(',')+'|'+O.map(x=>+x.o.jobCard.split('/')[1]).join(',')+'|'+F}""")
     chk("job card ERP format + serial + fix list: "+v,v=="PRD/000023/26-27,PRD/000012/26-27,PRD/000007/26-27,|92,12,8,1|PRD23>PRD/000023/26-27!,PRD0012>PRD/000014/26-27")
+    # v14.60: N.A job card does not collect all N.A issues; cancel challans skipped; fabric line takes previous design line
+    v=pg.evaluate("""()=>{const ko=D.orders.slice(),ki=D.issues.slice();D.orders.push({id:'na1',jobCard:'SMP/000041/26-27',kind:'sample',design:'N.A',qty:20});D.issues.push({id:'zz1',design:'N.A',qty:1710,karigar:'K',proc:'Latkan'});
+    const t=tnaOf(D.orders[D.orders.length-1]);D.orders=ko;D.issues=ki;JREG_ORD=[];
+    const L=[{date:'2026-10-14',kar:'X',chl:'ISS/001720/26-27',item:'SEMI FINISHED',design:'SD-11672',qty:8,bal:0,note:'',rate:0,recv:[]},{date:'2026-10-14',kar:'X',chl:'ISS/001720/26-27',item:'MANGO SILK (F-1042)',design:'N.A',qty:46,bal:0,note:'',rate:0,recv:[]},
+    {date:'2026-10-14',kar:'X',chl:'ISS/001720/26-27',item:'SEMI FINISHED',design:'SD-11670',qty:8,bal:0,note:'',rate:0,recv:[]},{date:'2026-10-14',kar:'X',chl:'ISS/001720/26-27',item:'MANGO SILK (F-1042)',design:'N.A',qty:46,bal:0,note:'',rate:0,recv:[]},
+    {date:'2026-10-14',kar:'CANCEL CHALLAN',chl:'ISS/001721/26-27',item:'N.A',design:'N.A',qty:0.1,bal:0.1,note:'',rate:0,recv:[]}];
+    const R=jregMap(L,'2026-10-01');return t.st.length+'|'+R.map(r=>ckey(r.des)).join(',')}""")
+    chk("N.A job card clean + cancel skipped + fabric pairing: "+v,v=="0|SD11672,SD11672,SD11670,SD11670")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
