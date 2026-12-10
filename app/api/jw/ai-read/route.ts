@@ -83,7 +83,28 @@ const friendly = (g: Got) =>
       : `AI ${g.status || ''} ${g.error || ''}`.trim();
 
 /** Job Work app: read a bill / challan / job card photo with Gemini (Claude as backup). Keys stay on the server. */
+/** Job Work app is also served from Firebase Hosting (<project>.web.app) - allow that origin */
+function allowed(origin: string | null): string | null {
+  const pid = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  if (!origin || !pid) return null;
+  return origin === `https://${pid}.web.app` || origin === `https://${pid}.firebaseapp.com` ? origin : null;
+}
+function withCors(req: Request, res: Response): Response {
+  const o = allowed(req.headers.get('origin'));
+  if (o) {
+    res.headers.set('Access-Control-Allow-Origin', o);
+    res.headers.set('Vary', 'Origin');
+  }
+  return res;
+}
+export async function OPTIONS(req: Request) {
+  return withCors(req, new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' } }));
+}
 export async function POST(req: Request) {
+  return withCors(req, await handle(req));
+}
+
+async function handle(req: Request): Promise<Response> {
   const user = await verifyJwUser(bearer(req)).catch(() => null);
   if (!user) return Response.json({ error: 'Please login again (Job Work user only).' }, { status: 401 });
   const gKey = process.env.GEMINI_API_KEY;

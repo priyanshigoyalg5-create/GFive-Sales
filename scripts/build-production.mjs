@@ -62,3 +62,28 @@ fs.writeFileSync(path.join(out, 'sw.js'), sw);
 
 for (const f of ['manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png']) fs.copyFileSync(path.join(src, f), path.join(out, f));
 console.log(`[build-production] public/production ready (cache gf-${ver})`);
+
+// Second address on Firebase Hosting (<project>.web.app/production/): same app, API + Sales links point to the Vercel site
+const fb = path.join(root, '.firebase-hosting');
+fs.rmSync(fb, { recursive: true, force: true });
+fs.mkdirSync(path.join(fb, 'production'), { recursive: true });
+const site = (e.NEXT_PUBLIC_SITE_URL || 'https://gfivesales.vercel.app').replace(/\/$/, '');
+for (const f of fs.readdirSync(out)) {
+  let b = fs.readFileSync(path.join(out, f));
+  if (f === 'index.html') b = Buffer.from(b.toString('utf8').replace('/*SITE*/""/*SITE*/', JSON.stringify(site)));
+  fs.writeFileSync(path.join(fb, 'production', f), b);
+}
+for (const d of ['fonts', 'brand']) {
+  const sd = path.join(root, 'public', d);
+  if (!fs.existsSync(sd)) continue;
+  fs.mkdirSync(path.join(fb, d), { recursive: true });
+  for (const f of fs.readdirSync(sd)) if (/\.(woff2|png)$/.test(f) && (d !== 'brand' || f === 'logo-round.png')) fs.copyFileSync(path.join(sd, f), path.join(fb, d, f));
+}
+if (e.VERCEL_ENV === 'production') {
+  try {
+    const { deployFirebaseHosting } = await import('./deploy-firebase-hosting.mjs');
+    await deployFirebaseHosting(fb, e.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
+  } catch (err) {
+    console.warn('[firebase-hosting] not published:', String(err && err.message || err).slice(0, 400));
+  }
+}
