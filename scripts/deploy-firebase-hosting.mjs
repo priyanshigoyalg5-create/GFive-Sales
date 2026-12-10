@@ -30,7 +30,7 @@ async function token(sa) {
 
 export async function deployFirebaseHosting(dir, site) {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT || '';
-  if (!raw) return console.warn('[firebase-hosting] FIREBASE_SERVICE_ACCOUNT not set - skipped');
+  if (!raw) throw new Error('SKIPPED: FIREBASE_SERVICE_ACCOUNT is not available during the Vercel build (add it in Vercel > Settings > Environment Variables, Production)');
   const sa = JSON.parse(raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
   site = site || sa.project_id;
   const tk = await token(sa);
