@@ -52,7 +52,7 @@ img.ph{width:70px;height:70px;object-fit:cover;border-radius:6px;border:1px soli
 .seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1;padding:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font:600 13px inherit}.seg button.on{background:var(--ac);color:var(--on)}
 </style>
 <style>
-/* v14.60: GFive dashboard theme - leaf green, cream, gold; Cormorant Garamond + Jost */
+/* v14.61: GFive dashboard theme - leaf green, cream, gold; Cormorant Garamond + Jost */
 @font-face{font-family:Jost;font-weight:400;font-display:swap;src:url(/fonts/jost-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Jost;font-weight:500;font-display:swap;src:url(/fonts/jost-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:Jost;font-weight:600 800;font-display:swap;src:url(/fonts/jost-latin-600-normal.woff2) format("woff2")}
@@ -88,6 +88,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
 <script>
 /* ===== SETUP: paste your Firebase web config here (see README) ===== */
 const CFG=/*CFG*/{}/*CFG*/;
+const SITE=/*SITE*/""/*SITE*/; /* "" on Vercel; Sales site URL when served from Firebase Hosting */
 const CLD=/*CLD*/{"c":"jhddliu0","p":"textile_preset"}/*CLD*/;   // Cloudinary (same as GFive Sales photos)   // filled by scripts/build-production.mjs from the GFive Sales Firebase env
 const OWN_GSTIN="";   // your own company GSTIN, so the bill reader skips it
 /* ================================================================== */
@@ -104,7 +105,7 @@ firebase.initializeApp(CFG);
 const auth=firebase.auth(),fs=firebase.firestore();
 const P="jw_",jc=c=>fs.collection(P+c);   // Job Work data lives next to GFive Sales data as jw_*
 /* server helper (AI photo reading, starter masters) */
-async function jwApi(path,body){const u=auth.currentUser;if(!u)throw new Error("Please login again");const r=await fetch("/api/jw/"+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+await u.getIdToken()},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("Server "+r.status));return j}
+async function jwApi(path,body){const u=auth.currentUser;if(!u)throw new Error("Please login again");const r=await fetch(SITE+"/api/jw/"+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+await u.getIdToken()},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("Server "+r.status));return j}
 fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 const COLS=["vendors","karigars","fabrics","designs","inward","issues","receipts","deliveries","categories","payments","opening","settings","orders","costs","alters","alttypes","colours","opts","users","ocr"];
 const D={};COLS.forEach(c=>D[c]=[]);
@@ -144,7 +145,7 @@ const PRESET={super:{add:1,del:1,masters:1,export:1,rates:1,ledger:1},admin:{add
 const DEF_USERS=/*USERS*/[]/*USERS*/;   // [name, 10-digit mobile, role] filled at build from JW_DEFAULT_USERS
 let CR=null,RV=null,NORMALCAP=false;
 function loginView(msg,noOtp){if(noOtp){$("app").innerHTML='<div class="card" style="margin-top:40px"><h1>GFive Job-Work</h1><p class="bad">'+esc(msg)+'</p><a class="btn" style="display:block;text-align:center;text-decoration:none" href="/start">Open GFive Dashboard</a></div>';return}
-$("app").innerHTML='<div class="card" style="margin-top:40px"><h1>GFive Designers Couture</h1><p class="sm">Login with your mobile number and OTP. The same login opens GFive Sales and Job Work.</p><label>Mobile number</label><input id="lm" type="tel" inputmode="numeric" maxlength="10"><div id="rc"></div><button class="btn" id="so">Send OTP</button><div id="ob" hidden><label>OTP (6 digits)</label><input id="lo" type="tel" inputmode="numeric" maxlength="6"><button class="btn" id="vo">Verify and login</button></div><p class="bad" id="le">'+esc(msg||"")+'</p><p class="sm" style="text-align:center"><a href="/start">GFive Dashboard</a></p></div>';$("so").onclick=sendOtp;$("vo").onclick=verifyOtp}
+$("app").innerHTML='<div class="card" style="margin-top:40px"><h1>GFive Designers Couture</h1><p class="sm">Login with your mobile number and OTP. The same login opens GFive Sales and Job Work.</p><label>Mobile number</label><input id="lm" type="tel" inputmode="numeric" maxlength="10"><div id="rc"></div><button class="btn" id="so">Send OTP</button><div id="ob" hidden><label>OTP (6 digits)</label><input id="lo" type="tel" inputmode="numeric" maxlength="6"><button class="btn" id="vo">Verify and login</button></div><p class="bad" id="le">'+esc(msg||"")+'</p><p class="sm" style="text-align:center"><a href="/start">GFive Dashboard</a></p><p class="sm" style="text-align:center;margin-top:14px">Private staff app of GFive Designers Couture Pvt. Ltd., 113 Park Street, Kolkata 700016 (www.gfive.co.in). Only for GFive staff. We never ask for bank, card or UPI details.</p></div>';$("so").onclick=sendOtp;$("vo").onclick=verifyOtp}
 async function sendOtp(){const m=$("lm").value.trim();$("le").textContent="";$("le").className="bad";if(!/^\d{10}$/.test(m)){$("le").textContent="Enter 10-digit mobile number";return}
 if(!navigator.onLine){$("le").textContent="Internet is needed for OTP login.";return}
 try{try{if(RV)RV.clear()}catch(x){}RV=null;$("rc").innerHTML="";RV=new firebase.auth.RecaptchaVerifier("rc",{size:NORMALCAP?"normal":"invisible"});$("so").disabled=true;CR=await auth.signInWithPhoneNumber("+91"+m,RV);$("ob").hidden=false;$("le").className="sm";$("le").textContent="OTP sent to "+m}catch(e){$("so").disabled=false;try{RV.clear()}catch(x){}RV=null;$("le").textContent="Could not send OTP: "+(e.code||e.message);if((e.code||"")==="auth/captcha-check-failed"){NORMALCAP=true;$("le").textContent="Captcha check failed. Press Send OTP again and tick the I am not a robot box that appears. If it keeps failing, add this site in Firebase Authorized domains and turn off ad-blocker or tracking protection."}}}
@@ -172,7 +173,7 @@ if(u&&u.phoneNumber){if(S&&S.phone===u.phoneNumber){saveSess(S);start(S);return}
 if(u&&u.email){emailSuper(u,S);return}
 if(!u&&S&&!navigator.onLine&&Date.now()-S.ts<36*36e5){toast("Offline: continuing the earlier login");start(S);return}
 if(S)localStorage.removeItem("gf_sess");loginView(u?EMAILMSG:"",!!u)})}
-function logout(){localStorage.removeItem("gf_sess");auth.signOut().catch(()=>{}).finally(()=>{location.href="/admin/login"})}
+function logout(){localStorage.removeItem("gf_sess");auth.signOut().catch(()=>{}).finally(()=>{location.href=SITE?location.pathname:"/admin/login"})}
 function seedUsers(){const b=fs.batch();DEF_USERS.forEach(u=>b.set(jc("users").doc("+91"+u[1]),{name:u[0],mobile:u[1],role:u[2],perms:PRESET[u[2]]},{merge:true}));b.commit().then(()=>toast("Default users loaded")).catch(()=>{})}
 
 /* ---------- start + data ---------- */
@@ -182,7 +183,7 @@ if(c==="users"){const me=D.users.find(u=>u.id===ME.phone);if(me&&!BOOT.includes(
 if(!document.querySelector(".ov"))refresh()},e=>{})})}
 shell()}
 function tabs(){if(catOnly())return[["cat","Catalogue"],["more","More"]];const t=[],A=can("add");if(A)t.push(["inward","Inward"]);t.push(["sample","Sample TNA"],["tna","PRD TNA"]);if(A)t.push(["issues","Issue"],["receipts","Receive"],["alters","Alter"],["deliveries","Delivery"]);if(can("rates"))t.push(["cost","Cost"],["ocr","OCR"]);t.push(["bal","Balance"],["stock","Stock"]);if(can("ledger"))t.push(["ledger","Ledger"]);t.push(["cat","Catalogue"],["mast","Masters"],["more","More"]);return t}
-function shell(){$("app").innerHTML='<div class="bar jwhead"><div><h1><img src="/brand/logo-round.png" alt="">GFive Job-Work</h1><span class="chip">'+esc(ME.name)+" | "+ME.role+'</span> <span class="chip">v14.60</span> <span class="chip" id="net"></span> <a class="btn s" style="text-decoration:none;display:inline-block;margin-top:4px" href="/start" title="GFive Dashboard">Home · Sales</a></div><div style="white-space:nowrap"><button class="btn s o" data-act="zm" data-v="-">A-</button> <button class="btn s o" data-act="zm" data-v="+">A+</button></div></div><nav id="nav"></nav><div id="F"></div><div id="L"></div>';draw()}
+function shell(){$("app").innerHTML='<div class="bar jwhead"><div><h1><img src="/brand/logo-round.png" alt="">GFive Job-Work</h1><span class="chip">'+esc(ME.name)+" | "+ME.role+'</span> <span class="chip">v14.61</span> <span class="chip" id="net"></span> <a class="btn s" style="text-decoration:none;display:inline-block;margin-top:4px" href="/start" title="GFive Dashboard">Home · Sales</a></div><div style="white-space:nowrap"><button class="btn s o" data-act="zm" data-v="-">A-</button> <button class="btn s o" data-act="zm" data-v="+">A+</button></div></div><nav id="nav"></nav><div id="F"></div><div id="L"></div>';draw()}
 function net(){const n=$("net");if(!n)return;const p=Object.values(pendCols).some(x=>x);n.textContent=(navigator.onLine?"Online":"Offline")+(p?" | waiting to sync":"");n.className="chip "+(navigator.onLine&&!p?"ok":"bad")}
 addEventListener("online",net);addEventListener("offline",net);
 function draw(){setTimeout(fabChips,80);$("nav").innerHTML=tabs().map(t=>'<button class="'+(t[0]===TAB?"on":"")+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+"</button>").join("");$("F").innerHTML=formView();if(TAB==="inward"){inTot();inRowsRender()}if(TAB==="orders"&&$("f_jobCard")&&!$("f_jobCard").value){$("f_jobCard").value=nextJC(NEWKIND);$("f_jobCard").title="Next number (you can change it)"}if($("f_total")&&$("f_total").value&&typeof calcMtr==="function")calcMtr("total");lists();net()}
@@ -1006,7 +1007,7 @@ P.fabrics.forEach(f=>{const ex=D.fabrics.find(x=>x.fabNo===f.fabNo);if(!ex)nf++;
 P.designs.forEach(d=>{const ex=D.designs.find(x=>ckey(x.design)===ckey(d.design));if(!ex)nd++;const o={design:ex?ex.design:d.design};if(d.work){o.work=d.work;if(!(ex&&ex.desc))o.desc=d.work}if(d.mrp)o.mrp=d.mrp;if(d.brand&&!(ex&&ex.brand))o.brand=d.brand;put("designs",ex?ex.id:sid(d.design),o)});
 ps.push(b.commit());say("Sending "+c+" records...");await Promise.all(ps);
 return"Done (purchase register, "+P.n+" lines): "+P.vendors.length+" vendors ("+nv+" new, GST no + city), "+P.fabrics.length+" fabrics ("+nf+" new) with latest purchase rate, "+P.designs.length+" designs ("+nd+" new) with work type + MRP. Bills were not added as inward (no double stock)."}
-/* ---------- v14.60: Success ERP "Jobber Register" -> Issue + Receive (karigar, design, F no, job card auto matched) ---------- */
+/* ---------- v14.61: Success ERP "Jobber Register" -> Issue + Receive (karigar, design, F no, job card auto matched) ---------- */
 function jregParse(rows){if(!rows.slice(0,12).some(r=>/^jobber register$/i.test(String(r[0]||"").trim())))return null;
 const S=v=>String(v==null?"":v).trim(),N=v=>{const x=parseFloat(String(v).replace(/,/g,""));return isNaN(x)?0:x},
 DT=v=>{if(v instanceof Date)return v.toISOString().slice(0,10);if(typeof v==="number"&&v>20000){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10)}const m=/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/.exec(S(v));if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");const m2=/^(\d{4})-(\d{2})-(\d{2})/.exec(S(v));return m2?m2[0]:""};
@@ -1023,7 +1024,7 @@ const JCAT=[[/DYE|DYER|DAYER|DYING|RANG|HYDRO/,"Dyeing"],[/BATIK/,"Dyeing"],[/KA
 const jCat=n=>{const t=String(n||"").toUpperCase();const c=JCAT.find(x=>x[0].test(t));return c?c[1]:""};
 function jregFno(item){const m=/F\s*-?\s*0*(\d{1,5})\b/i.exec(item||"");if(m){const n=+m[1],f=D.fabrics.find(x=>{const k=/^F0*(\d+)$/i.exec(x.fabNo||"");return k&&+k[1]===n});return f?f.fabNo:"F"+String(n).padStart(3,"0")}
 const nm=String(item||"").replace(/\(M\)|\(P\)/gi," ").trim();if(!nm||/^(FABRIC PCS|SEMI FINISHED|DUPATTA|LACE|FUNDA|LATKAN|PANT)\b/i.test(nm))return"";const M=typeof fabMatch==="function"&&fabMatch(nm);return M&&M.f?M.f:""}
-/* v14.60: ERP order register (PRD/SMP = PRD TNA / Sample TNA job cards) */
+/* v14.61: ERP order register (PRD/SMP = PRD TNA / Sample TNA job cards) */
 let JREG_ORD=[];
 function ordParse(rows){let h=-1;for(let i=0;i<Math.min(6,rows.length);i++){const t=rows[i].map(x=>String(x||"").trim().toLowerCase());if(t.includes("order no")&&t.includes("ord date")){h=i;break}}if(h<0)return null;
 const H=rows[h].map(x=>String(x||"").trim().toLowerCase()),c=n=>H.indexOf(n.toLowerCase()),S=v=>String(v==null?"":v).trim(),N=v=>{const x=parseFloat(String(v).replace(/,/g,""));return isNaN(x)?0:x},
@@ -1033,7 +1034,7 @@ rows.slice(h+1).forEach(r=>{const no=S(r[c("Order No")]).toUpperCase();if(!/^(PR
 m=/^([A-Z]{1,3})\s*-?\s*(\d+)\s*(.*)$/i.exec(tail.trim()),pr=[];PR.forEach(([k,l])=>{if(c(k)>=0&&/^checked$/i.test(S(r[c(k)])))pr.push({k,l,bal:N(r[c(k+" Bal")]),rcv:N(r[c(k+" Rcv")]),dlv:DT(r[c(k+" Dlv")])})});
 const sx=m?m[3].replace(/^[\s(]+|[\s)]+$/g,"").trim():"",np=note.split(/\s+-\s*|\s*-\s+/),cp=np.length>1||/,/.test(np[0])?np[0]:"",days=N(r[c("Total Prod Days")]);
 out.push({no,kind:/^SMP/.test(no)?"sample":"order",date:DT(r[c("Ord Date")]),item,note,dcode:m?m[1].toUpperCase()+m[2]:"",dsx:/^(MUL|KS|SINGLE)/i.test(sx)?"":sx,dtag:sx,qty:N(r[c("Ord Qty")]),bal:N(r[c("Final Bal")]),iss1:N(r[c("1st Iss Bal")]),days,end:days>0?DT(r[c("Prod End Dt (Approx)")]):"",late:/^checked$/i.test(S(r[c("Issue Delayed")])),grp:S(r[c("Item Group")]),by:S(r[c("Deal By")]),colours:cp,who:np.length>1?np.slice(1).join(" ").trim():"",pr})});return out.length?out:null}
-/* v14.60: own Sample TNA sheet (SUMMER SAMPLING TNA: JOB CARD NO / DESIGN NO / C1..C8) -> Sample TNA job cards */
+/* v14.61: own Sample TNA sheet (SUMMER SAMPLING TNA: JOB CARD NO / DESIGN NO / C1..C8) -> Sample TNA job cards */
 function tnaParse(rows){let h=-1;for(let i=0;i<Math.min(6,rows.length);i++){const t=rows[i].map(x=>String(x||"").replace(/\s+/g," ").trim().toUpperCase());if(t.includes("JOB CARD NO")&&t.includes("DESIGN NO")){h=i;break}}if(h<0)return null;
 const H=rows[h].map(x=>String(x||"").replace(/\s+/g," ").trim().toUpperCase()),c=(...n)=>{for(const k of n){const i=H.findIndex(x=>x===k||x.startsWith(k));if(i>=0)return i}return -1},S=v=>String(v==null?"":v).replace(/\s+/g," ").trim(),
 DT=v=>{if(v instanceof Date)return v.toISOString().slice(0,10);if(typeof v==="number"&&v>20000)return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10);const m=/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/.exec(S(v));if(!m)return "";let y=+m[3];if(y<100)y+=2000;return y+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0")},
@@ -1286,7 +1287,7 @@ return '<div class="card"><h2>Design catalogue</h2><div class="sm">Sales aur Job
 function catGrid(all){const q=CVQ.toLowerCase().replace(/[\s-]/g,"");let r=(all||allDesigns()).filter(x=>(!CVB||x.b===CVB)&&(!q||(x.n+" "+((x.s||{}).fabric||"")+" "+((x.s||{}).work||"")+" "+((x.j||{}).desc||"")).toLowerCase().replace(/[\s-]/g,"").includes(q)));
 r.sort((a,b)=>(CVP?(!!b.ph)-(!!a.ph):0)||a.n.localeCompare(b.n,0,{numeric:true}));const tot=r.length;r=r.slice(0,150);
 return '<div class="sm" style="margin:4px 2px">'+tot+" designs"+(tot>150?" (first 150 shown, search to find more)":"")+'</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">'+r.map(x=>'<div class="card" data-cvd="'+esc(x.n)+'" style="margin:0;padding:6px;cursor:pointer">'+(x.ph?'<img src="'+x.ph+'" alt="" loading="lazy" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px">':'<div style="width:100%;aspect-ratio:3/4;border-radius:6px;border:1px dashed var(--line);display:grid;place-items:center" class="sm">No photo</div>')+'<b style="display:block;margin-top:4px">'+esc(x.n)+'</b>'+(can("rates")&&(((x.s||{}).price)||((x.j||{}).saleRate)||((x.j||{}).mrp))?'<div style="font-weight:700;color:#2e5a1f">'+(((x.s||{}).price)||((x.j||{}).saleRate)?"Rs "+(((x.s||{}).price)||x.j.saleRate):"")+((x.j||{}).mrp?' <span class="sm" style="font-weight:400">MRP '+x.j.mrp+"</span>":"")+"</div>":"")+'<div class="sm">'+esc([x.b,x.s?"In Sales":""].filter(Boolean).join(" · "))+"</div></div>").join("")+"</div>"}
-function custLink(s){const u=auth.currentUser;return location.origin+"/s/"+s.id+(u&&u.email?"?ref="+encodeURIComponent(u.uid):"")}
+function custLink(s){const u=auth.currentUser;return (SITE||location.origin)+"/s/"+s.id+(u&&u.email?"?ref="+encodeURIComponent(u.uid):"")}
 async function photoFile(src,name){try{const b=await (await fetch(src)).blob();return new File([b],name,{type:b.type||"image/jpeg"})}catch(e){return null}}
 async function shareTo(phone,text,src,name){const f=src?await photoFile(src,name):null;
 if(f&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text});return}catch(e){if(e&&e.name==="AbortError")return}}
@@ -1424,14 +1425,14 @@ XLSX.writeFile(wb,"GFive_Job_Work_"+today()+".xlsx")}
 
 let Z=+localStorage.getItem("gf_z")||1.1;function zoom(d){Z=Math.min(1.8,Math.max(.9,+(Z+d).toFixed(2)));localStorage.setItem("gf_z",Z);document.body.style.zoom=Z}zoom(0);
 if("serviceWorker"in navigator)navigator.serviceWorker.register("/production/sw.js",{scope:"/production"}).catch(()=>{});
-/* v14.60/57: on screen - pcs / mtr in round figures (lists, not costing) and every date as DD/MM/YYYY; stored values stay exact */
+/* v14.61/57: on screen - pcs / mtr in round figures (lists, not costing) and every date as DD/MM/YYYY; stored values stay exact */
 const RNDX=/\b\d+\.\d{3,}\b/g,RNDU=/\b\d+\.\d+(?=\s*(?:pcs|pc|mtr|mtrs|meter|m)\b)/gi,RNDD=/\b(20\d{2})-(\d{2})-(\d{2})\b(?!T)/g;
-function rndNode(n){const L=document.getElementById("L"),rq=!(typeof TAB!=="undefined"&&TAB==="cost");const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;
+function rndNode(n){if(SITE&&n.querySelectorAll)n.querySelectorAll('a[href^="/start"],a[href^="/admin"],a[href^="/s/"],a[href^="/privacy"]').forEach(a=>a.setAttribute("href",SITE+a.getAttribute("href")));const L=document.getElementById("L"),rq=!(typeof TAB!=="undefined"&&TAB==="cost");const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;
 while((t=w.nextNode())){const p=t.parentNode;if(p&&/^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.nodeName))continue;const v=t.nodeValue;let nv=v.replace(RNDD,"$3/$2/$1");
 if(rq&&L&&L.contains(t)&&/\d\.\d/.test(nv))nv=nv.replace(RNDX,m=>String(Math.round(+m))).replace(RNDU,m=>String(Math.round(+m)));if(nv!==v)t.nodeValue=nv}}
 let RNDO=null;function rndWatch(){if(RNDO||!document.body)return;const go=()=>RNDO.observe(document.body,{childList:true,subtree:true,characterData:true});RNDO=new MutationObserver(ms=>{RNDO.disconnect();ms.forEach(m=>{if(m.type==="characterData"){if(m.target.parentNode)rndNode(m.target.parentNode)}else m.addedNodes.forEach(x=>{if(x.nodeType===1)rndNode(x);else if(x.nodeType===3&&x.parentNode)rndNode(x.parentNode)})});go()});rndNode(document.body);go()}
 setInterval(rndWatch,1000);
-/* v14.60: job card numbers - ERP format PRD/000012/26-27, serial order (latest number on top) */
+/* v14.61: job card numbers - ERP format PRD/000012/26-27, serial order (latest number on top) */
 const fyOf=d=>{d=String(d||today());const y=+d.slice(0,4),m=+d.slice(5,7),a=m>=4?y:y-1;return String(a%100).padStart(2,"0")+"-"+String((a+1)%100).padStart(2,"0")};
 const jcNorm=(j,d)=>{const m=/^(PRD|SMP)\s*[\/-]?\s*0*(\d+)\s*(?:\/\s*(\d{2}-\d{2}))?$/i.exec(String(j||"").trim());return m?m[1].toUpperCase()+"/"+m[2].padStart(6,"0")+"/"+(m[3]||fyOf(d)):""};
 const jcParts=o=>{const j=String(o.jobCard||""),m=/^([A-Z]+)\D*?(\d+)/i.exec(j),f=/(\d{2})-\d{2}$/.exec(j);return{p:m?m[1].toUpperCase():j.slice(0,3).toUpperCase(),n:m?+m[2]:0,fy:f?+f[1]:+fyOf(o.orderDate).slice(0,2)}};
@@ -1443,7 +1444,7 @@ if(!confirm(ok.length+" job card no badlenge (issue / receive me bhi):\n"+ok.sli
 const ps=[];let bt=fs.batch(),k=0;const up=(c,id,o)=>{bt.set(jc(c).doc(id),o,{merge:true});if(++k%400===0){ps.push(bt.commit());bt=fs.batch()}};let n=0;
 ok.forEach(x=>{up("orders",x.o.id,{jobCard:x.to,oldJobCard:x.from});COLS.forEach(c=>{if(c==="orders"||!Array.isArray(D[c]))return;D[c].forEach(d=>{if(d&&d.jobCard===x.from){up(c,d.id,{jobCard:x.to});n++}})})});
 ps.push(bt.commit());try{await Promise.all(ps);toast("Ho gaya: "+ok.length+" job card no theek, "+n+" entries update"+(bad.length?" | "+bad.length+" clash - haath se dekhein":""))}catch(err){toast("Save nahi hua: "+(err.message||err))}},true);
-/* v14.60: remove ERP cancelled challans that came in as issues */
+/* v14.61: remove ERP cancelled challans that came in as issues */
 const erpJunk=()=>D.issues.filter(x=>/CANCEL\s*CHALLAN/i.test(x.karigar||""));
 addEventListener("click",async e=>{const b=e.target.closest('[data-act="erpjunk"]');if(!b)return;e.stopPropagation();const J=erpJunk();if(!J.length)return;
 if(!confirm(J.length+" 'CANCEL CHALLAN' issue entries (ERP ke cancel challan, qty 0) delete karein?\n"+J.slice(0,12).map(x=>"Ch "+(x.challan||x.id)+" "+(x.date||"")).join("\n")))return;
