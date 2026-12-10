@@ -41,7 +41,10 @@ export async function deployFirebaseHosting(dir, site) {
     return t ? JSON.parse(t) : {};
   };
   const config = {
-    redirects: [{ glob: '/', statusCode: 302, location: '/production/' }, { glob: '/production', statusCode: 301, location: '/production/' }],
+    // Firebase matches redirect globs with or without the trailing slash, so a '/production' -> '/production/' redirect loops.
+    // Let Hosting add the slash itself instead.
+    trailingSlashBehavior: 'ADD',
+    redirects: [{ glob: '/', statusCode: 302, location: '/production/' }],
     headers: [
       { glob: '/production/sw.js', headers: { 'Cache-Control': 'no-cache' } },
       { glob: '/production/index.html', headers: { 'Cache-Control': 'no-cache' } },
