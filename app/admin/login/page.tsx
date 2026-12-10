@@ -108,7 +108,7 @@ export default function LoginPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo-wordmark.png" width={329} height={182} alt="GFive" className="mx-auto h-16 w-auto lg:hidden" />
           <h2 className="mt-6 font-display text-4xl font-semibold text-ink lg:mt-0">Welcome back</h2>
-          <p className="mt-1 text-sm text-muted">One login for GFive Sales and Job Work.</p>
+          <p className="mt-1 text-sm text-muted">GFive staff login: one login for GFive Sales and Job Work.</p>
 
           <div className="mt-6 grid grid-cols-2 gap-1 rounded-full bg-sand p-1" role="tablist" aria-label="Login with">
             {(['email', 'mobile'] as const).map((m) => (
@@ -195,6 +195,13 @@ export default function LoginPage() {
             </button>
           </form>
           )}
+          <p className="mt-8 border-t border-line pt-4 text-center text-xs leading-relaxed text-muted">
+            Private staff portal of GFive Designers Couture Pvt. Ltd., 113 Park Street, Kolkata 700016.
+            <br />
+            Customers do not need to log in. We never ask for bank, card or UPI details.
+            <br />
+            <a href="/" className="text-leaf-700 hover:underline">About GFive</a> · <a href="/privacy" className="text-leaf-700 hover:underline">Privacy policy</a> · <a href="https://www.gfive.co.in" className="text-leaf-700 hover:underline">www.gfive.co.in</a>
+          </p>
         </div>
       </div>
     </div>
