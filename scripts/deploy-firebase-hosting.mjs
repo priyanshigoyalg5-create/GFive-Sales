@@ -1,4 +1,5 @@
 /**
+ * (first release after the Hosting Admin role was added, 10 Dec 2026)
  * Publishes the Job Work app to Firebase Hosting (https://<project>.web.app/production/)
  * as a second address next to Vercel. Runs inside the Vercel production build, so the
  * owner never types anything: it reads FIREBASE_SERVICE_ACCOUNT (already in Vercel env).
