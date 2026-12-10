@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   description: 'GFive Kolkata — designer unstitched suits. Browse samples, pick colours and place your order on WhatsApp.',
   // Staff studio and private customer links (with wholesale rates) should not appear on Google.
   robots: { index: false, follow: false },
+  // Google Search Console ownership (public token, needed to clear the Safe Browsing warning)
+  verification: { google: 'IkT0XdjlNtA1RNLYPQHNXfxd6vQYkdVavLRyYj2egLU' },
   icons: {
     icon: '/brand/icon-192.png',
     apple: '/brand/icon-192.png',
