@@ -663,6 +663,8 @@ with sync_playwright() as p:
     {date:'2026-10-14',kar:'CANCEL CHALLAN',chl:'ISS/001721/26-27',item:'N.A',design:'N.A',qty:0.1,bal:0.1,note:'',rate:0,recv:[]}];
     const R=jregMap(L,'2026-10-01');return t.st.length+'|'+R.map(r=>ckey(r.des)).join(',')}""")
     chk("N.A job card clean + cancel skipped + fabric pairing: "+v,v=="0|SD11672,SD11672,SD11670,SD11670")
+    v=pg.evaluate("()=>{const d=document.createElement('div');d.textContent='SD11846 | Dyeing | bal 5.2/5.2 | 9d';document.getElementById('L').appendChild(d);rndNode(d);const r=d.textContent;d.remove();return r}")
+    chk("karigar box bal rounded: "+v,v=="SD11846 | Dyeing | bal 5/5 | 9d")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
