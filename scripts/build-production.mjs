@@ -82,8 +82,8 @@ for (const d of ['fonts', 'brand']) {
 if (e.VERCEL_ENV === 'production') {
   try {
     const { deployFirebaseHosting } = await import('./deploy-firebase-hosting.mjs');
-    await deployFirebaseHosting(fb, e.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
-    fs.writeFileSync(path.join(out, 'firebase-status.txt'), `OK ${new Date().toISOString()} - Job Work published to Firebase Hosting\n`);
+    const info = await deployFirebaseHosting(fb, e.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
+    fs.writeFileSync(path.join(out, 'firebase-status.txt'), `OK ${new Date().toISOString()} - Job Work published to Firebase Hosting\n${info || ''}\n`);
   } catch (err) {
     const m = String((err && err.message) || err).slice(0, 400);
     console.warn('[firebase-hosting] not published:', m);

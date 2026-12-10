@@ -60,6 +60,17 @@ export async function deployFirebaseHosting(dir, site) {
     if (!r.ok) throw new Error(`upload ${r.status} ${(await r.text()).slice(0, 200)}`);
   }
   await call(`${API}/${v.name}?update_mask=status`, { method: 'PATCH', body: JSON.stringify({ status: 'FINALIZED' }) });
-  await call(`${API}/sites/${site}/releases?versionName=${encodeURIComponent(v.name)}`, { method: 'POST', body: JSON.stringify({ message: 'Job Work ' + (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7) }) });
-  console.log(`[firebase-hosting] live: https://${site}.web.app/production/ (${Object.keys(files).length} files)`);
+  const rel = await call(`${API}/sites/${site}/releases?versionName=${encodeURIComponent(v.name)}`, { method: 'POST', body: JSON.stringify({ message: 'Job Work ' + (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7) }) });
+  // check from outside that the page is really served
+  let check = '';
+  for (let i = 0; i < 6; i++) {
+    await new Promise((r) => setTimeout(r, 5000));
+    const r = await fetch(`https://${site}.web.app/production/?v=${Date.now()}`, { cache: 'no-store' }).catch((e) => ({ status: 0, text: async () => String(e) }));
+    const t = await r.text();
+    check = `${r.status} ${/GFive Job-Work/.test(t) ? 'GFive page' : /Site Not Found/.test(t) ? 'Site Not Found' : t.slice(0, 60).replace(/\s+/g, ' ')}`;
+    if (/GFive page/.test(check)) break;
+  }
+  const info = `site=${site} version=${v.name.split('/').pop()} release=${(rel.name || '').split('/').pop()} files=${Object.keys(files).length} uploaded=${(pop.uploadRequiredHashes || []).length} check=${check}`;
+  console.log('[firebase-hosting]', info);
+  return info;
 }
