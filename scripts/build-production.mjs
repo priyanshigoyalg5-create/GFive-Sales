@@ -83,7 +83,10 @@ if (e.VERCEL_ENV === 'production') {
   try {
     const { deployFirebaseHosting } = await import('./deploy-firebase-hosting.mjs');
     await deployFirebaseHosting(fb, e.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
+    fs.writeFileSync(path.join(out, 'firebase-status.txt'), `OK ${new Date().toISOString()} - Job Work published to Firebase Hosting\n`);
   } catch (err) {
-    console.warn('[firebase-hosting] not published:', String(err && err.message || err).slice(0, 400));
+    const m = String((err && err.message) || err).slice(0, 400);
+    console.warn('[firebase-hosting] not published:', m);
+    fs.writeFileSync(path.join(out, 'firebase-status.txt'), `FAILED ${new Date().toISOString()}\n${m}\n`);
   }
 }
