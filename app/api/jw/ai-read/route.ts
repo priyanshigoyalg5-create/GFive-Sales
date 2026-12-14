@@ -104,14 +104,28 @@ export async function POST(req: Request) {
   return withCors(req, await handle(req));
 }
 
+/** Any "add new" form: the app sends the form's own field labels, the AI fills only those. */
+function fieldsPrompt(f: unknown): string {
+  if (!Array.isArray(f)) return '';
+  const labels = f.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 80).slice(0, 30);
+  if (!labels.length) return '';
+  return (
+    'This is a photo from a textile / salwar suit business in India: a visiting card, letterhead, bill, challan, tag, label, register page or a filled form. ' +
+    'Fill this form from it. Return ONLY a JSON object whose keys are exactly these field labels (copy them character for character): ' +
+    JSON.stringify(labels) +
+    '. Values: plain text; numbers as digits only (no Rs, /-, commas); dates as YYYY-MM-DD (Indian dates are day/month/year); phone as a 10-digit Indian mobile without +91 or spaces; GSTIN as 15 characters; names in capital letters as written. ' +
+    'A field about a name means the business or person the paper is FROM (the seller / karigar / party), not GFive Designers Couture. Omit fields that are not written. Never guess.'
+  );
+}
+
 async function handle(req: Request): Promise<Response> {
   const user = await verifyJwUser(bearer(req)).catch(() => null);
   if (!user) return Response.json({ error: 'Please login again (Job Work user only).' }, { status: 401 });
   const gKey = process.env.GEMINI_API_KEY;
   const hasClaude = !!process.env.ANTHROPIC_API_KEY;
   if (!gKey && !hasClaude) return Response.json({ error: 'AI reading is not set up (GEMINI_API_KEY).' }, { status: 503 });
-  const body = (await req.json().catch(() => ({}))) as { image?: string; kind?: string };
-  const prompt = JW_PROMPTS[body.kind || ''];
+  const body = (await req.json().catch(() => ({}))) as { image?: string; kind?: string; fields?: unknown };
+  const prompt = body.kind === 'fields' ? fieldsPrompt(body.fields) : JW_PROMPTS[body.kind || ''];
   if (!prompt || !body.image || !/^[A-Za-z0-9+/=]+$/.test(body.image) || body.image.length > 4_000_000) return Response.json({ error: 'Bad photo.' }, { status: 400 });
 
   let g: Got = gKey ? await readGemini(gKey, body.image, prompt) : { status: 503, error: 'no Gemini key' };
