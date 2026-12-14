@@ -665,6 +665,12 @@ with sync_playwright() as p:
     chk("N.A job card clean + cancel skipped + fabric pairing: "+v,v=="0|SD11672,SD11672,SD11670,SD11670")
     v=pg.evaluate("()=>{const d=document.createElement('div');d.textContent='SD11846 | Dyeing | bal 5.2/5.2 | 9d';document.getElementById('L').appendChild(d);rndNode(d);const r=d.textContent;d.remove();return r}")
     chk("karigar box bal rounded: "+v,v=="SD11846 | Dyeing | bal 5/5 | 9d")
+    # v14.63: photo fill button in add-new forms
+    v=pg.evaluate("""async()=>{addNew('vendors','',null,()=>{});await new Promise(r=>setTimeout(r,300));const ov=[...document.querySelectorAll('.ov')].pop();const has=!!ov.querySelector('input[type=file]');
+    const real=window.aiRead;window.aiRead=async(f,k,x)=>({'Vendor name':'RAJ TEXTILES','GST no (optional)':'19ABCDE1234F1Z5','Phone (optional)':'9830012345',_k:k,_n:x.fields.length});
+    const inp=ov.querySelector('input[type=file]');const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([255,216,255])],'a.jpg',{type:'image/jpeg'}));inp.files=dt.files;inp.dispatchEvent(new Event('change'));
+    await new Promise(r=>setTimeout(r,500));window.aiRead=real;const r=[has,$('an_k').value,$('an_2').value,$('an_3').value,ov.querySelector('.pfmsg').textContent.slice(0,2)].join('|');ov.remove();return r}""")
+    chk("Add new vendor photo fill: "+v,v=="true|RAJ TEXTILES|19ABCDE1234F1Z5|9830012345|3 ")
     chk("no JS errors",not errs)
     if errs: print(errs)
     b.close()
