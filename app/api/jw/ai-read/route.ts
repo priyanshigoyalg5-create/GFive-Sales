@@ -114,6 +114,7 @@ function fieldsPrompt(f: unknown): string {
     'Fill this form from it. Return ONLY a JSON object whose keys are exactly these field labels (copy them character for character): ' +
     JSON.stringify(labels) +
     '. Values: plain text; numbers as digits only (no Rs, /-, commas); dates as YYYY-MM-DD (Indian dates are day/month/year); phone as a 10-digit Indian mobile without +91 or spaces; GSTIN as 15 characters; names in capital letters as written. ' +
+    'Some rates are written in a letter code (A=1 B=2 C=3 D=4 E=5 F=6 G=7 H=8 I=9 O=0): write such a rate as its digits, e.g. HIE = 895. ' +
     'A field about a name means the business or person the paper is FROM (the seller / karigar / party), not GFive Designers Couture. Omit fields that are not written. Never guess.'
   );
 }
