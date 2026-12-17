@@ -53,9 +53,10 @@ if (e.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || e.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESE
   html = html.replace(/\/\*CLD\*\/\{[^}]*\}\/\*CLD\*\//, JSON.stringify({ c: e.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'jhddliu0', p: e.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'textile_preset' }));
 }
 html = html.replace('/*CFG*/{}/*CFG*/', JSON.stringify(cfg)).replace('<head>', '<head>\n<base href="/production/">');
-fs.writeFileSync(path.join(out, 'index.html'), html);
-
 const ver = (e.VERCEL_GIT_COMMIT_SHA || Date.now().toString(36)).slice(0, 8);
+html = html.replace('/*BUILD*/""/*BUILD*/', JSON.stringify(ver));
+fs.writeFileSync(path.join(out, 'index.html'), html);
+fs.writeFileSync(path.join(out, 'version.txt'), ver + '\n');
 const sw = fs.readFileSync(path.join(src, 'sw.js'), 'utf8').replace(/const V="gf-v\d+"/, `const V="gf-${ver}"`);
 if (!sw.includes(`gf-${ver}`)) throw new Error('cache name not found in sw.js');
 fs.writeFileSync(path.join(out, 'sw.js'), sw);
