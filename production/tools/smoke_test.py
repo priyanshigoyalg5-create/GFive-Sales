@@ -646,9 +646,9 @@ with sync_playwright() as p:
     v=pg.evaluate("()=>{const d=document.createElement('div');d.textContent='Challan 100 | 2026-04-30 | at 2026-12-09T10:00';document.body.appendChild(d);rndNode(d);const r=d.textContent;d.remove();return r}")
     chk("dates shown DD/MM/YYYY: "+v,v=="Challan 100 | 30/04/2026 | at 2026-12-09T10:00")
     # v14.58: Sample TNA shows ERP SMP job cards first (newest), with count + show more
-    v=pg.evaluate("""()=>{const keep=D.orders.slice();for(let i=1;i<=150;i++)D.orders.push({id:'x'+i,jobCard:'SBS'+String(i).padStart(3,'0'),kind:'sample',design:'ZZ'+i,orderDate:'2026-08-'+String(1+i%28).padStart(2,'0')});D.orders.push({id:'smp1',jobCard:'SMP/000001/26-27',kind:'sample',design:'RZ383',orderDate:'2026-11-26'});
-    const h=tnaView('sample');D.orders=keep;return [h.includes('SMP/000001/26-27'),h.match(/<b>\\d+<\\/b> job cards[^<]*/)[0],h.includes('data-act="tmore"')].join()}""")
-    chk("Sample TNA shows SMP + count + show more: "+v,v.startswith("true,") and "ERP SMP" in v and "SBS (TNA sheet) 15" in v and v.endswith(",true"))
+    v=pg.evaluate("""()=>{const keep=D.orders.slice();for(let i=1;i<=150;i++)D.orders.push({id:'x'+i,jobCard:'SMP/'+String(100+i).padStart(6,'0')+'/26-27',kind:'sample',design:'ZZ'+i,orderDate:'2026-08-'+String(1+i%28).padStart(2,'0')});D.orders.push({id:'smp1',jobCard:'SMP/000001/26-27',kind:'sample',design:'RZ383',orderDate:'2026-11-26'});
+    const h=tnaView('sample');D.orders=keep;return [h.includes('SMP/000250/26-27'),h.match(/<b>\\d+<\\/b> job cards[^<]*/)[0],h.includes('data-act="tmore"')].join()}""")
+    chk("Sample TNA shows SMP + count + show more: "+v,v.startswith("true,") and "sirf SMP" in v and "<b>15" in v and v.endswith(",true"))
     # v14.59: job card ERP format + serial order (latest no on top) + fix list
     v=pg.evaluate("""()=>{const r=[jcNorm('PRD23','2026-11-28'),jcNorm('PRD0012','2026-11-28'),jcNorm('prd-7','2027-02-01'),jcNorm('SBS12','2026-11-28')];
     const O=[{jobCard:'PRD/000001/26-27',orderDate:'2026-11-21'},{jobCard:'PRD/000012/26-27',orderDate:'2026-11-28'},{jobCard:'PRD/000008/26-27',orderDate:'2026-11-27'},{jobCard:'PRD/000092/26-27',orderDate:'2026-12-08'}].map(o=>({o}));
