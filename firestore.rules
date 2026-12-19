@@ -263,6 +263,8 @@ service cloud.firestore {
       allow update: if col in ['jw_orders', 'jw_alters'] && jwHas('add');
       // inward entries: staff with entry right can correct mistakes / add photos (Edit)
       allow update: if col == 'jw_inward' && jwHas('add');
+      // issue / receive: edit + auto sync (F no, job card, rate)
+      allow update: if col in ['jw_issues', 'jw_receipts'] && jwHas('add');
       // karigar payments
       allow create, delete: if col == 'jw_payments' && jwHas('ledger');
       // opening stock and settings: master rights
