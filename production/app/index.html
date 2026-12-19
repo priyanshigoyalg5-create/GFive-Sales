@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2a3a8c">
+<meta name="theme-color" content="#31421f">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -183,7 +183,7 @@ if(c==="users"){const me=D.users.find(u=>u.id===ME.phone);if(me&&!BOOT.includes(
 if(!document.querySelector(".ov"))refresh()},e=>{})})}
 shell()}
 function tabs(){if(catOnly())return[["cat","Catalogue"],["more","More"]];const t=[],A=can("add");if(A)t.push(["inward","Inward"]);t.push(["sample","Sample TNA"],["tna","PRD TNA"]);if(A)t.push(["issues","Issue"],["receipts","Receive"],["alters","Alter"],["deliveries","Delivery"]);if(can("rates"))t.push(["cost","Cost"],["ocr","OCR"]);t.push(["bal","Balance"],["stock","Stock"]);if(can("ledger"))t.push(["ledger","Ledger"]);t.push(["cat","Catalogue"],["mast","Masters"],["more","More"]);return t}
-function shell(){$("app").innerHTML='<div class="bar jwhead"><div><h1><img src="/brand/logo-round.png" alt="">GFive Job-Work</h1><span class="chip">'+esc(ME.name)+" | "+ME.role+'</span> <span class="chip" title="build '+BUILD+'">v14.87</span> <span class="chip" id="net"></span> <a class="btn s" style="text-decoration:none;display:inline-block;margin-top:4px" href="/start" title="GFive Dashboard">Home · Sales</a></div><div style="white-space:nowrap"><button class="btn s o" data-act="zm" data-v="-">A-</button> <button class="btn s o" data-act="zm" data-v="+">A+</button></div></div><nav id="nav"></nav><div id="F"></div><div id="L"></div>';draw()}
+function shell(){$("app").innerHTML='<div class="bar jwhead"><div><h1><img src="/brand/logo-round.png" alt="">GFive Job-Work</h1><span class="chip">'+esc(ME.name)+" | "+ME.role+'</span> <span class="chip" title="build '+BUILD+'">v14.88</span> <span class="chip" id="net"></span> <a class="btn s" style="text-decoration:none;display:inline-block;margin-top:4px" href="/start" title="GFive Dashboard">Home · Sales</a></div><div style="white-space:nowrap"><button class="btn s o" data-act="zm" data-v="-">A-</button> <button class="btn s o" data-act="zm" data-v="+">A+</button></div></div><nav id="nav"></nav><div id="F"></div><div id="L"></div>';draw()}
 function net(){const n=$("net");if(!n)return;const p=Object.values(pendCols).some(x=>x);n.textContent=(navigator.onLine?"Online":"Offline")+(p?" | waiting to sync":"");n.className="chip "+(navigator.onLine&&!p?"ok":"bad")}
 addEventListener("online",net);addEventListener("offline",net);
 function draw(){setTimeout(fabChips,80);CHMORE=0;$("nav").innerHTML=tabs().map(t=>'<button class="'+(t[0]===TAB?"on":"")+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+"</button>").join("");$("F").innerHTML=formView();if(TAB==="inward"){inTot();inRowsRender()}if(TAB==="orders"&&$("f_jobCard")&&!$("f_jobCard").value){$("f_jobCard").value=nextJC(NEWKIND);$("f_jobCard").title="Next number (you can change it)"}if($("f_total")&&$("f_total").value&&typeof calcMtr==="function")calcMtr("total");lists();net()}
