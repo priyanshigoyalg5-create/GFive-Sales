@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GFive Production WhatsApp Reader</title>
+<style>
+body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;background:#f4f6f8;color:#1b2a3a}
+header{background:#2f5d1f;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+header a{color:#dfeccf;font-size:14px}
+main{max-width:900px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 8px;font-size:17px}
+label.l{display:block;font-size:13px;margin:8px 0 3px;color:#456}
+input[type=text],input[type=password],textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #bcc8d4;border-radius:6px;font-size:15px}
+textarea{min-height:70px;font-family:monospace;font-size:12px}
+button{background:#2f5d1f;color:#fff;border:0;border-radius:6px;padding:9px 13px;font-size:14px;margin:5px 5px 0 0;cursor:pointer}
+button.alt{background:#e8f0e0;color:#2f5d1f}
+.msg{font-size:14px;margin-top:8px;color:#1a6b3a;min-height:18px;white-space:pre-wrap}
+.small{font-size:12px;color:#678}
+.ok{color:#1a6b3a;font-weight:600}.bad{color:#b3261e;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #eef2f5;padding:5px;text-align:left;vertical-align:top}
+</style></head><body>
+<header><b>&#127981; GFive Production WhatsApp Reader</b><span id="ver" style="font-size:12px">v1.0</span></header>
+<main>
+<div class="card"><h2>Ye kya karta hai</h2>
+<div class="small">Production WhatsApp group me aane wali <b>issue challan, receive memo, job card (TNA card)</b> ki photo aur message ("2477 SD11613 50 pc Jamal ko diya") AI se padhta hai aur <b>GFive Job Work app</b> ke <b>📥 WhatsApp inbox</b> me bhejta hai.
+App wahan har cheez Issue / Receive / TNA se milata hai, sirf <b>jo nahi hai</b> wahi dikhata hai; staff tick karke Save karta hai. Ek hi photo do baar aaye to bhi double entry nahi banti.
+<br>Jis WhatsApp number se QR scan karenge, wo Production group ka <b>member</b> hona chahiye. Ye tool Ledger Sender se bilkul alag hai.</div>
+<div id="wa" style="margin-top:10px"></div>
+<div id="st" class="msg"></div></div>
+
+<div class="card"><h2>1. Group</h2>
+<label class="l">Production WhatsApp group ka naam (ek se zyada ho to comma lagayein)</label>
+<input type="text" id="groups" placeholder="GFive Production">
+<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="readText" style="width:auto"> Text message bhi padho (jisme number ho)</label>
+<label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="enabled" style="width:auto"> <b>Reader chalu</b></label>
+</div>
+
+<div class="card"><h2>2. GFive Firebase (textile-samples) - service account</h2>
+<div class="small">Firebase Console &rarr; textile-samples &rarr; Project settings &rarr; Service accounts &rarr; Generate new private key. Wo JSON file yahan chunein. Ye sirf is computer par (encrypted) rehti hai, kahin nahi jaati.</div>
+<input type="file" id="saf" accept=".json,application/json" style="margin-top:8px">
+<div id="saInfo" class="small" style="margin-top:4px"></div>
+</div>
+
+<div class="card"><h2>3. AI key</h2>
+<div class="small">Google Gemini (AIza...) ya Anthropic Claude key.</div>
+<label class="l">AI API key</label><input type="password" id="apiKey" placeholder="">
+<label class="l">Model (khali = default)</label><input type="text" id="model" placeholder="gemini-3.8-flash">
+</div>
+
+<button id="save">💾 Save</button><button class="alt" id="test">Test (Firebase + AI)</button>
+<div class="card" style="margin-top:12px"><h2>Pichle din ke message padho</h2>
+<div class="small">Computer band tha, ya pehli baar chalu kiya - pichle din ki photos / messages dobara padh kar app ko bhejein (jo pehle bhej chuke wo dobara nahi jayenge).</div>
+<button class="alt" data-d="1">Pichla 1 din</button><button class="alt" data-d="3">Pichle 3 din</button><button class="alt" data-d="7">Pichle 7 din</button></div>
+
+<div class="card"><h2>Message try karein (kuch nahi bhejta)</h2>
+<textarea id="tryT" placeholder="2477 SD11613 50 pc Jamal ko diya hand work"></textarea><button class="alt" id="tryB">AI se padho</button><div id="tryR" class="msg"></div></div>
+
+<div class="card"><h2>Aakhri messages</h2><div id="items" class="small">-</div></div>
+</main>
+<script>
+const tok=()=>'';
+const $=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=(u,b)=>fetch(u,b?{method:'POST',headers:{'content-type':'application/json','x-admin':tok()},body:JSON.stringify(b)}:{headers:{'x-admin':tok()}}).then(r=>r.json());
+let SA='';
+function show(s){$('groups').value=s.groups||'';$('readText').checked=s.readText!==false;$('enabled').checked=!!s.enabled;$('model').value=s.model||'';$('apiKey').placeholder=s.keySet?'******** (set)':'key daalein';
+ $('saInfo').innerHTML=s.saSet?'<span class="ok">✔ '+esc(s.saEmail)+'</span> | project '+esc(s.projectId):'<span class="bad">Abhi nahi diya</span>';
+ $('st').innerHTML=(s.enabled?'<span class="ok">● Chalu</span>':'<span class="bad">● Band</span>')+' | WhatsApp: '+esc(s.wa)+' | app ko bheje: <b>'+s.sent+'</b> | line me: '+s.queue+' | errors: '+s.errs+(s.last?' | aakhri: '+esc(new Date(s.last).toLocaleString()):'');
+ $('items').innerHTML=s.items&&s.items.length?'<table><tr><th>Samay</th><th>Group / kisne</th><th>Type</th><th>Nateeja</th></tr>'+s.items.map(x=>'<tr><td>'+esc(new Date(x.at).toLocaleString())+'</td><td>'+esc(x.group||'')+'<br>'+esc(x.who||'')+'</td><td>'+esc(x.type||'')+'<br><span class="small">'+esc(x.text||'')+'</span></td><td class="'+(x.type==='error'?'bad':'')+'">'+esc(x.res||'')+'</td></tr>').join('')+'</table>':'Abhi kuch nahi'}
+const load=()=>{api('/api/prod/state').then(show);fetch('/api/wa').then(r=>r.json()).then(w=>{$('wa').innerHTML='<b>WhatsApp:</b> '+esc(w.state)+(w.note?' - '+esc(w.note):'')+(w.qr?'<br><img src="'+w.qr+'" style="width:260px;margin-top:6px"><div class="small">Phone: WhatsApp &rarr; Linked devices &rarr; Link a device &rarr; ye QR scan karein</div>':'')+(w.state==='ready'?' <span class="ok">✔ '+esc(w.me||'')+'</span> <button class="alt" onclick="fetch(\'/api/wa/logout\',{method:\'POST\'}).then(load)">Logout</button>':'')})};load();setInterval(load,5000);
+$('saf').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{SA=String(r.result);$('saInfo').textContent='Chuna: '+f.name+' (Save dabayein)'};r.readAsText(f)};
+$('save').onclick=()=>api('/api/prod/cfg',{groups:$('groups').value,readText:$('readText').checked,enabled:$('enabled').checked,model:$('model').value,apiKey:$('apiKey').value,sa:SA}).then(j=>{$('st').textContent=j.m||'';if(j.st){SA='';$('apiKey').value='';setTimeout(()=>show(j.st),900)}});
+$('test').onclick=()=>{$('st').textContent='Test ho raha hai...';api('/api/prod/test',{}).then(j=>$('st').innerHTML=(j.ok?'<span class="ok">✔ ':'<span class="bad">✖ ')+esc(j.m)+'</span>')};
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>api('/api/prod/catchup',{days:+b.dataset.d}).then(j=>$('st').textContent=j.m||''));
+$('tryB').onclick=()=>{$('tryR').textContent='Padh raha hai...';api('/api/prod/try',{text:$('tryT').value}).then(j=>$('tryR').textContent=j.ok?JSON.stringify(j.data,null,1):j.m)};
+</script></body></html>
