@@ -68,7 +68,7 @@ module.exports = function init(ctx) {
     const { k, m } = key();
     if (!k) throw new Error('AI key missing (Production reader settings)');
     const user = (text ? 'Message text: ' + text + '\n' : '') + (media ? 'A photo is attached.' : 'There is no photo.');
-    if (k.startsWith('AIza')) {
+    if (!/^sk-ant/i.test(k)) {   // Google keys: AIza... or the newer AQ.... ; Anthropic keys start with sk-ant
       const models = [...new Set([m && !/^claude/i.test(m) ? m : '', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-flash-latest'].filter(Boolean))];
       const parts = []; if (media) parts.push({ inline_data: { mime_type: media.mimetype || 'image/jpeg', data: media.data } }); parts.push({ text: PROMPT + '\n\n' + user });
       let last = '';
