@@ -8,6 +8,9 @@ Ye Ledger Sender se bilkul alag tool hai (alag folder, alag WhatsApp login, port
    Jis number se scan karein wo Production group ka member ho.
 4. Group ka naam, GFive Firebase service account JSON (textile-samples) aur Gemini key daal kar Save, phir Test.
 5. "Reader chalu" tick karein. Kaala window khula rehne dein, computer chalu rahe.
+6. AUTO START: INSTALL-AUTOSTART.bat ek baar double-click karein. Computer chalu hote hi Reader
+   apne aap (chhota window) shuru hoga; band ho jaye to 20 second me khud dobara chalu hoga.
+   Hatana ho to REMOVE-AUTOSTART.bat. Power settings: Sleep = Never (office ke din).
 
 App me: PRD TNA ya Balance > "WhatsApp inbox" - tick karke Save.
 Service account file kisi ko na bhejein. Settings is computer par encrypted rehti hain.
