@@ -30,7 +30,7 @@ with sync_playwright() as p:
     chk("order saved with fabric NAME (spaces kept)",pg.evaluate("(D.orders.find(o=>o.jobCard==='P256')||{}).topFab")=="Mal Chanderi")
     t=pg.locator("#L").inner_text(); chk("TNA card shows colours and accessories","P53" in t and "Lace" in t)
     # weighted average costing
-    pg.locator("nav button",has_text="Cost").first.click(); pg.locator("[data-act=cost][data-id=GF26S271]").click(); pg.wait_for_timeout(250); chk("cost tab opens summary first",pg.locator(".csum").count()==1); pg.locator(".ov [data-k=e]").click(); pg.wait_for_timeout(250)
+    pg.locator("nav button",has_text="Cost").first.click(); pg.evaluate("CALLV=true;lists()"); pg.wait_for_timeout(150); pg.locator("[data-act=cost][data-id=GF26S271]").click(); pg.wait_for_timeout(250); chk("cost tab opens summary first",pg.locator(".csum").count()==1); pg.locator(".ov [data-k=e]").click(); pg.wait_for_timeout(250)
     txt=pg.locator(".ov").inner_text(); chk("fabric F005 weighted average 124.17",("124.17" in txt))
     chk("job work weighted average for 154 pcs lots",("612.6" in txt))
     pg.locator("#cx").click()
