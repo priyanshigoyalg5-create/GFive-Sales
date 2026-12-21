@@ -21,7 +21,7 @@ module.exports = function init(ctx) {
   const DIR = path.join(ROOT, 'data', 'production');
   fs.mkdirSync(DIR, { recursive: true });
   const CF = path.join(DIR, 'config.json'), LF = path.join(DIR, 'log.json');
-  let C = { enabled: false, groups: '', projectId: 'textile-samples', sa: null, apiKey: '', model: '', readText: true, minTextLen: 6 };
+  let C = { enabled: false, groups: '', groupIds: [], projectId: 'textile-samples', sa: null, apiKey: '', model: '', readText: true, minTextLen: 6 };
   const os = require('os'), EK = crypto.scryptSync(os.hostname() + '|' + os.userInfo().username + '|gfive-prd', 'gfive-wa-reader', 32);
   const enc = t => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', EK, iv), d = Buffer.concat([c.update(t, 'utf8'), c.final()]); return 'v1:' + Buffer.concat([iv, c.getAuthTag(), d]).toString('base64'); };
   const dec = t => { if (!String(t).startsWith('v1:')) return t; const b = Buffer.from(t.slice(3), 'base64'), d = crypto.createDecipheriv('aes-256-gcm', EK, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'); };
@@ -33,7 +33,7 @@ module.exports = function init(ctx) {
   const saveL = () => { L.seen = [...seen].slice(-4000); L.items = (L.items || []).slice(0, 200); fs.writeFileSync(LF, JSON.stringify(L)); };
   const nn = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const groupList = () => String(C.groups || '').split(/[,;\n]/).map(nn).filter(Boolean);
-  const isProdGroup = name => { const n = nn(name); return !!n && groupList().some(g => n === g || n.includes(g)); };
+  const isProdGroup = (name, id) => { if (id && (C.groupIds || []).includes(id)) return true; const n = nn(name); return !!n && groupList().some(g => n === g || n.includes(g)); };
 
   // ---------- Google access token from the GFive (textile-samples) service account ----------
   let tok = '', tokExp = 0;
@@ -127,7 +127,7 @@ module.exports = function init(ctx) {
       if (!C.enabled || !msg || msg.from === 'status@broadcast') return;
       const gid = msg.fromMe ? msg.to : msg.from; if (!/@g\.us$/.test(String(gid || ''))) return;
       let gname = ''; try { const ch = await msg.getChat(); gname = String(ch && ch.name || ''); } catch (e) {}
-      if (!isProdGroup(gname)) return;
+      if (!isProdGroup(gname, gid)) return;
       Q.push([msg, gname]); pump();
     } catch (e) {}
   }
@@ -135,7 +135,7 @@ module.exports = function init(ctx) {
   async function catchUp(days) {
     const cl = getClient(); if (!cl || waState() !== 'ready') return 'WhatsApp is not connected yet';
     const since = Date.now() / 1000 - Math.max(1, Math.min(15, days || 2)) * 86400;
-    const chats = (await cl.getChats()).filter(c => c.isGroup && isProdGroup(c.name));
+    const chats = (await cl.getChats()).filter(c => c.isGroup && isProdGroup(c.name, c.id && c.id._serialized));
     if (!chats.length) return 'Production group not found - check the group name';
     let n = 0;
     for (const ch of chats) { const ms = await ch.fetchMessages({ limit: 400 }); ms.filter(m => (m.timestamp || 0) >= since && !seen.has(m.id && m.id._serialized)).forEach(m => { Q.push([m, ch.name]); n++; }); }
@@ -143,13 +143,14 @@ module.exports = function init(ctx) {
   }
 
   // ---------- APIs ----------
-  const pub = () => ({ enabled: C.enabled, groups: C.groups, projectId: C.projectId, saSet: !!(C.sa && C.sa.client_email), saEmail: C.sa ? C.sa.client_email : '', keySet: !!C.apiKey, fallbackKey: !C.apiKey && !!key().k, model: C.model, readText: C.readText, wa: waState(), sent: L.sent, errs: L.errs, last: L.last, queue: Q.length, items: (L.items || []).slice(0, 60) });
+  const pub = () => ({ enabled: C.enabled, groups: C.groups, groupIds: C.groupIds || [], projectId: C.projectId, saSet: !!(C.sa && C.sa.client_email), saEmail: C.sa ? C.sa.client_email : '', keySet: !!C.apiKey, fallbackKey: !C.apiKey && !!key().k, model: C.model, readText: C.readText, wa: waState(), sent: L.sent, errs: L.errs, last: L.last, queue: Q.length, items: (L.items || []).slice(0, 60) });
   app.get('/api/prod/state', (q, r) => r.json(pub()));
   app.post('/api/prod/cfg', (q, r) => {
     if (adminLocked(q)) return denyAdmin(r);
     const b = q.body || {};
     if (typeof b.enabled === 'boolean') C.enabled = b.enabled;
     if (typeof b.groups === 'string') C.groups = b.groups.slice(0, 500);
+    if (Array.isArray(b.groupIds)) C.groupIds = b.groupIds.map(String).filter(x => /@g\.us$/.test(x)).slice(0, 30);
     if (typeof b.projectId === 'string' && /^[a-z0-9-]{4,40}$/.test(b.projectId.trim())) C.projectId = b.projectId.trim();
     if (typeof b.readText === 'boolean') C.readText = b.readText;
     if (typeof b.model === 'string') C.model = b.model.trim().slice(0, 60);
@@ -160,6 +161,12 @@ module.exports = function init(ctx) {
       catch (e) { return r.json({ ok: 0, m: 'This is not a Firebase service account JSON file' }); }
     }
     saveC(); r.json({ ok: 1, m: 'Saved', st: pub() });
+  });
+  // all WhatsApp groups this number is in - to tick the production group(s)
+  app.get('/api/prod/groups', async (q, r) => {
+    const cl = getClient(); if (!cl || waState() !== 'ready') return r.json({ ok: 0, m: 'WhatsApp abhi ready nahi hai (' + waState() + ') - chats load hone dein, 1-2 minute baad dobara dabayein' });
+    try { const gs = (await cl.getChats()).filter(c => c.isGroup).map(c => ({ id: c.id._serialized, name: c.name || '', n: (c.groupMetadata && c.groupMetadata.participants || []).length })).sort((a, b) => a.name.localeCompare(b.name));
+      r.json({ ok: 1, groups: gs }); } catch (e) { r.json({ ok: 0, m: String(e.message || e) }); }
   });
   app.post('/api/prod/test', async (q, r) => {
     try { await accessToken(); const t = await aiRead('2477 SD11613 50 pc Jamal ko diya hand work', null); r.json({ ok: 1, m: 'Firebase OK | AI OK: ' + JSON.stringify(t).slice(0, 160) }); }
