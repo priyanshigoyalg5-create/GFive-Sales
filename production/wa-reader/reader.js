@@ -62,6 +62,20 @@ module.exports = function init(ctx) {
     return 'ok';
   }
 
+  // read a whole collection (only the fields asked for) - used by the due report
+  const unv = v => v == null ? null : 'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue) : 'doubleValue' in v ? v.doubleValue : 'booleanValue' in v ? v.booleanValue : 'timestampValue' in v ? v.timestampValue : 'nullValue' in v ? null : 'mapValue' in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : 'arrayValue' in v ? (v.arrayValue.values || []).map(unv) : null;
+  async function fsGet(col, fields) {
+    const pid = C.projectId || (C.sa && C.sa.project_id) || 'textile-samples', out = []; let pt = '';
+    for (let i = 0; i < 60; i++) {
+      const u = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(pid) + '/databases/(default)/documents/' + col + '?pageSize=1000' + (fields || []).map(f => '&mask.fieldPaths=' + encodeURIComponent(f)).join('') + (pt ? '&pageToken=' + encodeURIComponent(pt) : '');
+      const r = await fetch(u, { headers: { Authorization: 'Bearer ' + await accessToken() } }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error((j.error && j.error.message) || ('Firestore ' + r.status));
+      (j.documents || []).forEach(d => { const o = { id: d.name.split('/').pop() }; Object.entries(d.fields || {}).forEach(([k, v]) => { o[k] = unv(v); }); out.push(o); });
+      if (!j.nextPageToken) break; pt = j.nextPageToken;
+    }
+    return out;
+  }
+
   // ---------- AI (image or text) ----------
   const key = () => { if (C.apiKey) return { k: C.apiKey, m: C.model }; const f = aiKeyFallback() || {}; return { k: f.apiKey || '', m: f.model || '' }; };
   const parseJson = t => { t = String(t || '').replace(/```json|```/g, '').trim(); try { return JSON.parse(t); } catch (e) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)); throw new Error('AI answer not readable'); } };
@@ -181,5 +195,5 @@ module.exports = function init(ctx) {
   app.post('/api/prod/try', async (q, r) => {   // paste a message to see what the reader understands (nothing is sent)
     try { const t = String((q.body || {}).text || '').slice(0, 2000); if (!t) return r.json({ ok: 0, m: 'Empty' }); r.json({ ok: 1, data: await aiRead(t, null) }); } catch (e) { r.json({ ok: 0, m: String(e.message || e) }); }
   });
-  return { onMsg, catchUp };
+  return { onMsg, catchUp, fsGet };
 };
