@@ -52,10 +52,10 @@ module.exports = function init(ctx) {
     tok = j.access_token; tokExp = Date.now() + (j.expires_in || 3600) * 1000; return tok;
   }
   const fv = v => v === null || v === undefined ? { nullValue: null } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }) : { stringValue: String(v) };
-  async function putInbox(id, doc) {
+  async function putInbox(id, doc, col) {
     const pid = C.projectId || (C.sa && C.sa.project_id) || 'textile-samples';
     const fields = {}; Object.entries(doc).forEach(([k, v]) => { if (v !== undefined && v !== '') fields[k] = fv(v); });
-    const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(pid) + '/databases/(default)/documents/jw_wa_inbox?documentId=' + encodeURIComponent(id);
+    const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(pid) + '/databases/(default)/documents/' + (col || 'jw_wa_inbox') + '?documentId=' + encodeURIComponent(id);
     const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + await accessToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
     if (r.status === 409) return 'dup';          // same message already in the inbox
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j.error && j.error.message) || ('Firestore ' + r.status)); }
@@ -116,7 +116,9 @@ module.exports = function init(ctx) {
     if (type === 'other') { row.res = 'not production'; L.items.unshift(row); saveL(); return 'other'; }
     const img = media && media.data && media.data.length < 750000 ? media.data : '';     // keep the photo for checking in the app (Firestore limit 1 MB)
     const docId = 'wa_' + crypto.createHash('sha1').update(id).digest('hex').slice(0, 24);
-    const res = await putInbox(docId, { msgId: id, at, group: gname, who, type, text: text.slice(0, 1500), data: JSON.stringify(data), img, mime: img ? (media.mimetype || 'image/jpeg') : '', by: 'ledger-setu', ts: Date.now() });
+    // the photo goes in its own collection, so the app's inbox list stays small and fast on phones
+    if (img) { try { await putInbox(docId, { img, mime: media.mimetype || 'image/jpeg', ts: Date.now() }, 'jw_wa_img'); } catch (e) { log('Photo save: ' + (e.message || e)); } }
+    const res = await putInbox(docId, { msgId: id, at, group: gname, who, type, text: text.slice(0, 1500), data: JSON.stringify(data), hasImg: !!img, mime: img ? (media.mimetype || 'image/jpeg') : '', by: 'gfive-wa-reader', ts: Date.now() });
     row.res = res === 'dup' ? 'already in inbox' : 'sent to app'; if (res === 'ok') L.sent++;
     L.items.unshift(row); L.last = at; saveL(); return res;
   }
