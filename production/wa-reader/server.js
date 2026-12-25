@@ -2,14 +2,14 @@
 // Reads the Production WhatsApp group and sends challans / receive memos / job cards to the GFive Job Work app inbox.
 'use strict';
 const express = require('express'), fs = require('fs'), path = require('path'), QR = require('qrcode');
-const { Client, LocalAuth } = process.env.FAKE_WA ? require('./fake-wa.js') : require('whatsapp-web.js');
+const { Client, LocalAuth, MessageMedia } = process.env.FAKE_WA ? require('./fake-wa.js') : require('whatsapp-web.js');
 const ROOT = __dirname, PORT = Number(process.env.PORT || 3100);
 fs.mkdirSync(path.join(ROOT, 'data'), { recursive: true });
 const LOGF = path.join(ROOT, 'data', 'log.txt');
 const log = m => { const l = new Date().toLocaleString() + '  ' + m; console.log(l); try { fs.appendFileSync(LOGF, l + '\n'); } catch (e) {} };
 const app = express(); app.use(express.json({ limit: '200kb' })); app.use(express.static(path.join(ROOT, 'public')));
 const wa = { state: 'starting', note: '', qr: null, me: '' };
-const CH = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe', path.join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe')].find(f => { try { return fs.existsSync(f); } catch (e) { return false; } });
+const CH = process.env.CHROME_PATH || ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe', path.join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe')].find(f => { try { return fs.existsSync(f); } catch (e) { return false; } });
 let client = null, PRD = null, since = Date.now(), starting = false;
 const WA_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 // a Chrome that was killed (restart / power cut) leaves lock files behind - then WhatsApp hangs at "starting"
@@ -31,6 +31,8 @@ function start() {
   client.initialize().catch(e => { setSt('error', String(e.message || e)); log('Start failed: ' + (e.message || e)); setTimeout(() => restart('start failed'), 30000); });
 }
 PRD = require('./reader.js')({ app, ROOT, log, getClient: () => client, waState: () => wa.state });
+// karigar-wise due challan PDF -> karigar WhatsApp groups (daily + button)
+try { require('./due.js')({ app, ROOT, log, getClient: () => client, waState: () => wa.state, fsGet: PRD.fsGet, MessageMedia, chromePath: CH }); } catch (e) { log('Due report not loaded: ' + e.message); }
 // watchdog: stuck in starting / authenticated / loading for 3 minutes -> check, else restart
 setInterval(async () => {
   try {
