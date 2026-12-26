@@ -169,7 +169,8 @@ module.exports = function init(ctx) {
     const b = q.body || {};
     if (typeof b.enabled === 'boolean') C.enabled = b.enabled;
     if (typeof b.groups === 'string') C.groups = b.groups.slice(0, 500);
-    if (Array.isArray(b.groupIds)) C.groupIds = b.groupIds.map(String).filter(x => /@g\.us$/.test(x)).slice(0, 30);
+    let gmsg = '';
+    if (Array.isArray(b.groupIds)) { const all = [...new Set(b.groupIds.map(String).filter(x => /@g\.us$/.test(x)))]; C.groupIds = all.slice(0, 500); gmsg = ' | ' + C.groupIds.length + ' group save' + (all.length > 500 ? ' (sirf pehle 500 - zyada nahi ho sakte)' : ''); }
     if (typeof b.projectId === 'string' && /^[a-z0-9-]{4,40}$/.test(b.projectId.trim())) C.projectId = b.projectId.trim();
     if (typeof b.readText === 'boolean') C.readText = b.readText;
     if (typeof b.model === 'string') C.model = b.model.trim().slice(0, 60);
@@ -179,7 +180,7 @@ module.exports = function init(ctx) {
       try { const s = JSON.parse(b.sa); if (!s.client_email || !s.private_key) throw new Error('x'); C.sa = { client_email: s.client_email, private_key: s.private_key, project_id: s.project_id || '' }; if (s.project_id) C.projectId = s.project_id; tok = ''; }
       catch (e) { return r.json({ ok: 0, m: 'This is not a Firebase service account JSON file' }); }
     }
-    saveC(); r.json({ ok: 1, m: 'Saved', st: pub() });
+    saveC(); r.json({ ok: 1, m: 'Saved' + gmsg, st: pub() });
   });
   // all WhatsApp groups this number is in - to tick the production group(s)
   // groups list is cached 10 minutes - getChats() is slow on a WhatsApp with many chats
