@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 module.exports = function initDue(ctx) {
   const { app, ROOT, log, getClient, waState, fsGet, MessageMedia } = ctx;
   const CF = path.join(ROOT, 'data', 'production', 'due.json');
-  let C = { enabled: false, time: '10:30', days: [1, 2, 3, 4, 5, 6], onlyOverdue: false, map: {}, summaryGroup: '', last: {}, hidden: [], phones: {} };
+  let C = { erp: {}, sendErp: true, mode: 'image+text', enabled: false, time: '10:30', days: [1, 2, 3, 4, 5, 6], onlyOverdue: false, map: {}, summaryGroup: '', last: {}, hidden: [], phones: {} };
   try { C = Object.assign(C, JSON.parse(fs.readFileSync(CF, 'utf8'))); } catch (e) {}
   const save = () => { try { fs.mkdirSync(path.dirname(CF), { recursive: true }); fs.writeFileSync(CF, JSON.stringify(C)); } catch (e) {} };
   const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
@@ -47,20 +47,38 @@ module.exports = function initDue(ctx) {
   }
 
   // ---------- report ----------
+  // simple ledger: one line per challan - challan no, date, baaki, din (big bold letters, easy to read on a phone)
+  const r2 = v => Math.round(v * 100) / 100;
+  function chRows(o, onlyOver) {
+    const L = onlyOver ? o.lines.filter(l => l.over) : o.lines, M = new Map();
+    L.forEach(l => { const k = String(l.ch); let c = M.get(k); if (!c) M.set(k, c = { ch: k, date: l.date, bal: 0, days: 0, over: false, n: 0 }); c.bal += l.bal; c.n++; if (l.days > c.days) c.days = l.days; if (l.over) c.over = true; if (l.date && (!c.date || l.date < c.date)) c.date = l.date; });
+    return [...M.values()].map(c => Object.assign(c, { bal: r2(c.bal) })).sort((a, b) => String(a.date).localeCompare(String(b.date)) || chNum(a.ch) - chNum(b.ch));
+  }
   function html(o, od, onlyOver) {
-    const L = onlyOver ? o.lines.filter(l => l.over) : o.lines;
-    const byCh = new Map(); L.forEach(l => { const k = String(l.ch); if (!byCh.has(k)) byCh.set(k, []); byCh.get(k).push(l); });
-    let rows = '', sum = 0;
-    for (const [ch, ls] of byCh) {
-      ls.forEach((l, i) => { sum += l.bal; rows += '<tr class="' + (l.over ? 'od' : '') + '">' + (i === 0 ? '<td rowspan="' + ls.length + '"><b>' + esc(ch) + '</b><br><span class="s">' + esc(fmtD(l.date)) + '</span></td>' : '') +
-        '<td>' + esc(l.proc) + '</td><td><b>' + esc(l.design || '-') + '</b>' + (l.item ? '<br><span class="s">' + esc(l.item) + '</span>' : '') + '</td><td class="r">' + l.q + '</td><td class="r">' + l.got + '</td><td class="r"><b>' + l.bal + '</b> <span class="s">' + esc(String(l.unit).toLowerCase() === 'mtr' ? 'mtr' : 'pc') + '</span></td><td class="r">' + l.days + 'd' + (l.over ? '<br><b class="red">OVERDUE</b>' : '') + '</td></tr>'; });
-    }
-    return '<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;font-size:11px;color:#222}h1{font-size:16px;margin:0}h2{font-size:14px;margin:8px 0 2px}.hd{border-bottom:2px solid #2f5d1f;padding-bottom:6px;margin-bottom:8px}.s{color:#666;font-size:10px}table{width:100%;border-collapse:collapse;margin-top:6px}th{background:#2f5d1f;color:#fff;padding:5px;text-align:left;font-size:10.5px}td{border-bottom:1px solid #ddd;padding:4px 5px;vertical-align:top}.r{text-align:right}tr.od td{background:#fff1f0}.red{color:#b3261e}.box{display:inline-block;border:1px solid #ccc;border-radius:6px;padding:5px 10px;margin:4px 6px 0 0}.ft{margin-top:10px;color:#666;font-size:10px}</style></head><body>' +
-      '<div class="hd"><h1>GFIVE DESIGNERS COUTURE PRIVATE LIMITED</h1><div class="s">113, Park Street, Poddar Point, Block-A, 3rd Floor, Kolkata - 700016, Paschimbanga (West Bengal)</div></div>' +
-      '<h2>' + (onlyOver ? 'OVERDUE' : 'DUE') + ' CHALLAN - ' + esc(o.karigar) + '</h2><div class="s">Date: ' + esc(fmtD(today())) + ' | Overdue = due date nikal gayi, ya ' + od + ' din se zyada</div>' +
-      '<div><span class="box">Challan: <b>' + byCh.size + '</b></span><span class="box">Balance: <b>' + Math.round(sum * 100) / 100 + '</b></span><span class="box red">Overdue challan: <b>' + o.nOd + '</b> (' + Math.round(o.odBal * 100) / 100 + ')</span><span class="box">Sabse purana: <b>' + o.old + ' din</b></span></div>' +
-      '<table><tr><th>Challan / date</th><th>Kaam</th><th>Design / item</th><th class="r">Issue</th><th class="r">Aaya</th><th class="r">Baaki</th><th class="r">Din</th></tr>' + rows + '</table>' +
-      '<div class="ft">Kripya baaki maal jaldi bhejein. Koi galti ho to GFive office ko batayein. - GFive Job Work</div></body></html>';
+    const R = chRows(o, onlyOver), tot = r2(R.reduce((a, c) => a + c.bal, 0)), nOd = R.filter(c => c.over).length;
+    const rows = R.map((c, i) => '<tr class="' + (c.over ? 'od' : '') + '"><td class="n">' + (i + 1) + '</td><td class="ch">' + esc(c.ch) + '</td><td>' + esc(fmtD(c.date)) + '</td><td class="r b">' + c.bal + '</td><td class="r">' + c.days + (c.over ? ' <span class="red">⚠</span>' : '') + '</td></tr>').join('');
+    return '<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:10mm}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;padding:14px;width:760px;font-size:18px}' +
+      'h1{font-size:22px;margin:0}.co{font-size:13px;color:#444}.hd{border-bottom:3px solid #2f5d1f;padding-bottom:6px;margin-bottom:10px}h2{font-size:26px;margin:6px 0;font-weight:900}' +
+      '.sum{font-size:20px;font-weight:700;margin:6px 0 10px}.sum span{display:inline-block;border:2px solid #2f5d1f;border-radius:8px;padding:4px 12px;margin:0 8px 6px 0}' +
+      'table{width:100%;border-collapse:collapse}th{background:#2f5d1f;color:#fff;font-size:18px;padding:8px;text-align:left}td{border:1px solid #bbb;padding:8px;font-size:20px}.r{text-align:right}.b{font-weight:900}.ch{font-weight:900;font-size:22px}.n{color:#666;width:36px}' +
+      'tr.od td{background:#fff0ee}.red{color:#c00;font-weight:900}tr.tot td{font-weight:900;font-size:22px;background:#e8f0e0}.ft{margin-top:12px;font-size:16px;font-weight:700}</style></head><body>' +
+      '<div class="hd"><h1>GFIVE DESIGNERS COUTURE PVT LTD</h1><div class="co">113, Park Street, Poddar Point, Block-A, 3rd Floor, Kolkata - 700016, Paschimbanga (West Bengal)</div></div>' +
+      '<h2>' + esc(o.karigar) + '</h2><div style="font-size:18px">' + (onlyOver ? 'OVERDUE' : 'BAAKI') + ' CHALLAN | Date: <b>' + esc(fmtD(today())) + '</b></div>' +
+      '<div class="sum"><span>Kul challan: ' + R.length + '</span><span>Kul baaki: ' + tot + '</span>' + (nOd ? '<span class="red" style="border-color:#c00">⚠ Late: ' + nOd + '</span>' : '') + '</div>' +
+      '<table><tr><th>#</th><th>Challan No</th><th>Date</th><th class="r">Baaki</th><th class="r">Din</th></tr>' + rows + '<tr class="tot"><td></td><td>KUL</td><td></td><td class="r">' + tot + '</td><td></td></tr></table>' +
+      '<div class="ft">⚠ = ' + od + ' din se zyada / due date nikal gayi. Kripya baaki maal jaldi bhejein. - GFive</div></body></html>';
+  }
+  function text(o, onlyOver) {
+    const R = chRows(o, onlyOver), tot = r2(R.reduce((a, c) => a + c.bal, 0));
+    return '*' + o.karigar + '*\n' + (onlyOver ? 'OVERDUE' : 'BAAKI') + ' CHALLAN - ' + fmtD(today()) + '\n\n' + R.slice(0, 80).map((c, i) => (i + 1) + '. Challan *' + c.ch + '* (' + fmtD(c.date).slice(0, 5) + ') - baaki *' + c.bal + '*' + (c.over ? ' ⚠' : '')).join('\n') + (R.length > 80 ? '\n...aur ' + (R.length - 80) + ' challan' : '') +
+      '\n\n*Kul challan: ' + R.length + ' | Kul baaki: ' + tot + '*\nKripya baaki maal jaldi bhejein. - GFive';
+  }
+  async function shot(o, od, onlyOver) {
+    const cl = getClient(); let br = cl && cl.pupBrowser, own = null;
+    if (!br) { const pp = require('puppeteer'); own = br = await pp.launch({ headless: true, executablePath: ctx.chromePath || undefined, args: ['--no-sandbox'] }); }
+    const pg = await br.newPage();
+    try { await pg.setViewport({ width: 790, height: 600, deviceScaleFactor: 1.5 }); await pg.setContent(html(o, od, onlyOver), { waitUntil: 'load' }); return await pg.screenshot({ type: 'jpeg', quality: 88, fullPage: true }); }
+    finally { try { await pg.close(); } catch (e) {} if (own) try { await own.close(); } catch (e) {} }
   }
   async function pdf(o, od, onlyOver) {
     const cl = getClient(); let br = cl && cl.pupBrowser, own = null;
@@ -77,9 +95,13 @@ module.exports = function initDue(ctx) {
     const { list, od } = await load(true), o = list.find(x => x.karigar === k);
     if (!o) return 'Koi due nahi';
     if (C.onlyOverdue && !o.nOd) return 'Overdue nahi';
-    const b = await pdf(o, od, C.onlyOverdue);
-    await cl.sendMessage(gid, new MessageMedia('application/pdf', Buffer.from(b).toString('base64'), fname(o)), { caption: caption(o, C.onlyOverdue), sendMediaAsDocument: true });
-    C.last[k] = today() + ' ' + new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(11, 16); save(); log('Due PDF sent: ' + k + ' (' + why + ')'); return 'Bhej diya';
+    const mode = C.mode || 'image+text';
+    if (/image/.test(mode)) { const im = await shot(o, od, C.onlyOverdue); await cl.sendMessage(gid, new MessageMedia('image/jpeg', Buffer.from(im).toString('base64'), fname(o).replace(/\.pdf$/, '.jpg')), /text/.test(mode) ? {} : { caption: caption(o, C.onlyOverdue) }); }
+    if (/pdf/.test(mode)) { const b = await pdf(o, od, C.onlyOverdue); await cl.sendMessage(gid, new MessageMedia('application/pdf', Buffer.from(b).toString('base64'), fname(o)), { caption: /text/.test(mode) ? '' : caption(o, C.onlyOverdue), sendMediaAsDocument: true }); }
+    if (/text/.test(mode)) await cl.sendMessage(gid, text(o, C.onlyOverdue));
+    const ef = (C.erp || {})[k];
+    if (C.sendErp !== false && ef) { try { const fp = path.join(EDIR, ef.file); const d = fs.readFileSync(fp); await new Promise(z => setTimeout(z, 2500)); await cl.sendMessage(gid, new MessageMedia(ef.mime || 'application/pdf', d.toString('base64'), ef.name), { caption: 'Success ERP ledger - ' + k, sendMediaAsDocument: !/^image\//.test(ef.mime || '') }); } catch (e) { log('ERP ledger send ' + k + ': ' + (e.message || e)); } }
+    C.last[k] = today() + ' ' + new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(11, 16); save(); log('Due sent (' + (C.mode || 'image+text') + '): ' + k + ' (' + why + ')'); return 'Bhej diya';
   }
   async function sendSummary(why) {
     const cl = getClient(); if (!cl || waState() !== 'ready' || !C.summaryGroup) return;
@@ -100,17 +122,34 @@ module.exports = function initDue(ctx) {
     } catch (e) {}
   }, 60000);
 
+  // ---------- Success ERP ledger files (PDF / photo) attached per karigar, sent after the due challan ----------
+  const EDIR = path.join(ROOT, 'data', 'production', 'erp'); try { fs.mkdirSync(EDIR, { recursive: true }); } catch (e) {}
+  const express = require('express');
+  app.post('/api/due/erp', express.raw({ type: () => true, limit: '25mb' }), (q, r) => {
+    try { const k = String(q.query.k || ''), name = String(q.query.name || 'ERP_ledger.pdf').replace(/[^\w.() -]+/g, '_').slice(0, 80), mime = String(q.headers['content-type'] || 'application/pdf');
+      if (!k) return r.json({ ok: 0, m: 'Karigar chunein' }); if (!q.body || !q.body.length) return r.json({ ok: 0, m: 'File khali hai' });
+      if (!/pdf|image\/(jpeg|png)/.test(mime)) return r.json({ ok: 0, m: 'Sirf PDF ya photo (jpg/png)' });
+      const old = (C.erp || {})[k]; if (old) try { fs.unlinkSync(path.join(EDIR, old.file)); } catch (e) {}
+      const file = Date.now().toString(36) + '_' + name; fs.writeFileSync(path.join(EDIR, file), q.body);
+      C.erp = C.erp || {}; C.erp[k] = { file, name, mime, at: today(), size: q.body.length }; save(); r.json({ ok: 1, m: k + ': ERP ledger juda', erp: C.erp[k] }); } catch (e) { r.json({ ok: 0, m: String(e.message || e) }); } });
+  app.post('/api/due/erp-del', (q, r) => { const k = String((q.body || {}).k || ''), o = (C.erp || {})[k]; if (o) { try { fs.unlinkSync(path.join(EDIR, o.file)); } catch (e) {} delete C.erp[k]; save(); } r.json({ ok: 1 }); });
+  app.get('/api/due/erp', (q, r) => { const o = (C.erp || {})[String(q.query.k || '')]; if (!o) return r.status(404).send('Nahi hai'); r.setHeader('Content-Type', o.mime || 'application/pdf'); r.setHeader('Content-Disposition', 'inline; filename="' + o.name + '"'); r.end(fs.readFileSync(path.join(EDIR, o.file))); });
+
   // ---------- APIs ----------
-  const pub = () => ({ phones: C.phones || {}, hidden: C.hidden || [], enabled: C.enabled, time: C.time, days: C.days, onlyOverdue: C.onlyOverdue, map: C.map, summaryGroup: C.summaryGroup, last: C.last });
+  const pub = () => ({ erp: C.erp || {}, sendErp: C.sendErp !== false, mode: C.mode || 'image+text', phones: C.phones || {}, hidden: C.hidden || [], enabled: C.enabled, time: C.time, days: C.days, onlyOverdue: C.onlyOverdue, map: C.map, summaryGroup: C.summaryGroup, last: C.last });
   const C0 = () => { try { return !!ctx.saReady(); } catch (e) { return true; } };
   app.get('/api/due/list', async (q, r) => { try { if (!C0()) return r.json({ ok: 0, m: 'Pehle upar "2. GFive Firebase service account" JSON daal kar Save karein' }); const { list, od, at } = await load(q.query.f === '1'); r.json({ ok: 1, od, at, cfg: pub(), list: list.map(o => ({ cat: o.cat, phone: (C.phones || {})[o.karigar] || o.phone || '', phoneM: o.phone || '', karigar: o.karigar, nCh: o.nCh, nOd: o.nOd, bal: Math.round(o.bal * 100) / 100, odBal: Math.round(o.odBal * 100) / 100, old: o.old })) }); } catch (e) { log('Due list: ' + (e.message || e)); r.json({ ok: 0, m: 'Firebase se data nahi aaya: ' + String(e.message || e) }); } });
   app.get('/api/due/pdf', async (q, r) => { try { const { list, od } = await load(); const o = list.find(x => x.karigar === q.query.k); if (!o) return r.status(404).send('Koi due nahi'); const b = await pdf(o, od, q.query.o === '1'); r.setHeader('Content-Type', 'application/pdf'); r.setHeader('Content-Disposition', 'inline; filename="' + fname(o) + '"'); r.end(Buffer.from(b)); } catch (e) { r.status(500).send(String(e.message || e)); } });
+  app.get('/api/due/img', async (q, r) => { try { const { list, od } = await load(); const o = list.find(x => x.karigar === q.query.k); if (!o) return r.status(404).send('Koi due nahi'); const b = await shot(o, od, q.query.o === '1'); r.setHeader('Content-Type', 'image/jpeg'); r.end(Buffer.from(b)); } catch (e) { r.status(500).send(String(e.message || e)); } });
+  app.get('/api/due/text', async (q, r) => { try { const { list } = await load(); const o = list.find(x => x.karigar === q.query.k); r.json({ ok: 1, t: o ? text(o, q.query.o === '1') : 'Koi due nahi' }); } catch (e) { r.json({ ok: 0, m: String(e.message || e) }); } });
   app.get('/api/due/html', async (q, r) => { try { const { list, od } = await load(); const o = list.find(x => x.karigar === q.query.k); if (!o) return r.send('<p style="font-family:Arial">Koi due nahi</p>'); r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.send(html(o, od, q.query.o === '1')); } catch (e) { r.status(500).send(String(e.message || e)); } });
   app.post('/api/due/cfg', (q, r) => { const b = q.body || {};
     if (typeof b.enabled === 'boolean') C.enabled = b.enabled;
     if (typeof b.time === 'string' && /^\d\d:\d\d$/.test(b.time)) C.time = b.time;
     if (Array.isArray(b.days)) C.days = b.days.map(Number).filter(x => x >= 0 && x <= 6);
     if (typeof b.onlyOverdue === 'boolean') C.onlyOverdue = b.onlyOverdue;
+    if (typeof b.sendErp === 'boolean') C.sendErp = b.sendErp;
+    if (typeof b.mode === 'string' && ['pdf', 'image', 'text', 'image+text', 'pdf+text'].includes(b.mode)) C.mode = b.mode;
     if (b.map && typeof b.map === 'object') { C.map = {}; Object.entries(b.map).forEach(([k, v]) => { if (v && /@g\.us$/.test(String(v))) C.map[String(k)] = String(v); }); }
     if (b.phones && typeof b.phones === 'object') { C.phones = {}; Object.entries(b.phones).forEach(([k, v]) => { const d = String(v || '').replace(/\D/g, '').slice(-10); if (d.length === 10) C.phones[String(k)] = d; }); }
     if (Array.isArray(b.hidden)) { C.hidden = [...new Set(b.hidden.map(String))].slice(0, 2000); (C.hidden || []).forEach(k => { delete C.map[k]; }); }
