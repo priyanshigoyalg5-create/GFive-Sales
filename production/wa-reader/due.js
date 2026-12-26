@@ -17,6 +17,11 @@ module.exports = function initDue(ctx) {
   const days = d => d ? Math.max(0, Math.round((new Date(today()) - new Date(String(d).slice(0, 10))) / 864e5)) : 0;
   const chNum = v => { const m = String(v || '').match(/(\d+)(?!.*\d)/); return m ? +m[1] : 0; };
 
+  // karigar category: karigar master > name in brackets > most used process
+  const CATS = [['Dye', /dye|dying|dyeing|dyer/i], ['Katha', /katha|khakha|kantha/i], ['Computer', /comp|computer|digital|machine/i], ['Hand', /hand|zari|aari|moti/i], ['Printing', /print/i], ['Latkan', /latkan|tassel/i], ['Tailor', /tailor|stitch|finish|silai/i], ['Fabric', /fabric|saree|boutique/i]];
+  const catText = t => { const c = CATS.find(([, re]) => re.test(String(t || ''))); return c ? c[0] : ''; };
+  function catOf(master, name, pc) { const m = catText(master); if (m) return m; const br = (String(name).match(/\(([^)]*)\)/g) || []).join(' '); const b = catText(br) || catText(name); if (b) return b; const top = Object.entries(pc || {}).sort((a, b) => b[1] - a[1]).map(x => catText(x[0])).find(Boolean); return top || 'Other'; }
+
   // ---------- data (cached 2 minutes) ----------
   let cache = null, cacheAt = 0;
   async function load(force) {
@@ -24,7 +29,8 @@ module.exports = function initDue(ctx) {
     const [iss, rcv, st, kar] = await Promise.all([
       fsGet('jw_issues', ['challan', 'date', 'karigar', 'proc', 'design', 'colour', 'qty', 'due', 'desc', 'topFab', 'unit', 'jobCard']),
       fsGet('jw_receipts', ['line', 'qty', 'date']),
-      fsGet('jw_settings', ['od']), fsGet('jw_karigars', ['name', 'phone']).catch(() => [])]);
+      fsGet('jw_settings', ['od']), fsGet('jw_karigars', ['name', 'phone', 'proc']).catch(() => [])]);
+    const KC = new Map(); kar.forEach(k => { if (k.name && k.proc) KC.set(String(k.name).trim().toUpperCase(), String(k.proc)); });
     const PH = new Map(); kar.forEach(k => { const d = String(k.phone || '').replace(/\D/g, '').slice(-10); if (k.name && d.length === 10) PH.set(String(k.name).trim().toUpperCase(), d); });
     const od = num((st.find(x => x.id === 'main') || {}).od) || 15;
     const R = new Map(); rcv.forEach(r => { if (r.line) R.set(r.line, (R.get(r.line) || 0) + num(r.qty)); });
@@ -32,11 +38,11 @@ module.exports = function initDue(ctx) {
     iss.forEach(x => {
       const q = num(x.qty), got = R.get(x.id) || 0, bal = Math.round((q - got) * 100) / 100; if (bal <= 0.001) return;
       const k = String(x.karigar || '-').trim() || '-', dd = days(x.date), over = x.due ? today() > x.due : dd > od;
-      let o = K.get(k); if (!o) K.set(k, o = { karigar: k, lines: [], bal: 0, odBal: 0, ch: new Set(), odCh: new Set(), old: 0 });
+      let o = K.get(k); if (!o) K.set(k, o = { pc: {}, karigar: k, lines: [], bal: 0, odBal: 0, ch: new Set(), odCh: new Set(), old: 0 });
       o.lines.push({ ch: x.challan || x.id, date: x.date || '', proc: x.proc || '', design: x.design || '', item: [x.colour, x.desc, x.topFab].filter(Boolean).join(' | '), unit: x.unit || 'Pcs', q, got, bal, days: dd, over, due: x.due || '' });
-      o.bal += bal; o.ch.add(String(x.challan || x.id)); if (over) { o.odBal += bal; o.odCh.add(String(x.challan || x.id)); } if (dd > o.old) o.old = dd;
+      o.pc[x.proc || ''] = (o.pc[x.proc || ''] || 0) + 1; o.bal += bal; o.ch.add(String(x.challan || x.id)); if (over) { o.odBal += bal; o.odCh.add(String(x.challan || x.id)); } if (dd > o.old) o.old = dd;
     });
-    const list = [...K.values()].map(o => Object.assign(o, { phone: PH.get(o.karigar.toUpperCase()) || '', nCh: o.ch.size, nOd: o.odCh.size, lines: o.lines.sort((a, b) => (a.date || '').localeCompare(b.date || '') || chNum(a.ch) - chNum(b.ch)) })).sort((a, b) => b.odBal - a.odBal || b.bal - a.bal);
+    const list = [...K.values()].map(o => Object.assign(o, { cat: catOf(KC.get(o.karigar.toUpperCase()) || '', o.karigar, o.pc), phone: PH.get(o.karigar.toUpperCase()) || '', nCh: o.ch.size, nOd: o.odCh.size, lines: o.lines.sort((a, b) => (a.date || '').localeCompare(b.date || '') || chNum(a.ch) - chNum(b.ch)) })).sort((a, b) => b.odBal - a.odBal || b.bal - a.bal);
     cache = { list, od, at: new Date().toISOString() }; cacheAt = Date.now(); return cache;
   }
 
@@ -97,7 +103,7 @@ module.exports = function initDue(ctx) {
   // ---------- APIs ----------
   const pub = () => ({ phones: C.phones || {}, hidden: C.hidden || [], enabled: C.enabled, time: C.time, days: C.days, onlyOverdue: C.onlyOverdue, map: C.map, summaryGroup: C.summaryGroup, last: C.last });
   const C0 = () => { try { return !!ctx.saReady(); } catch (e) { return true; } };
-  app.get('/api/due/list', async (q, r) => { try { if (!C0()) return r.json({ ok: 0, m: 'Pehle upar "2. GFive Firebase service account" JSON daal kar Save karein' }); const { list, od, at } = await load(q.query.f === '1'); r.json({ ok: 1, od, at, cfg: pub(), list: list.map(o => ({ phone: (C.phones || {})[o.karigar] || o.phone || '', phoneM: o.phone || '', karigar: o.karigar, nCh: o.nCh, nOd: o.nOd, bal: Math.round(o.bal * 100) / 100, odBal: Math.round(o.odBal * 100) / 100, old: o.old })) }); } catch (e) { log('Due list: ' + (e.message || e)); r.json({ ok: 0, m: 'Firebase se data nahi aaya: ' + String(e.message || e) }); } });
+  app.get('/api/due/list', async (q, r) => { try { if (!C0()) return r.json({ ok: 0, m: 'Pehle upar "2. GFive Firebase service account" JSON daal kar Save karein' }); const { list, od, at } = await load(q.query.f === '1'); r.json({ ok: 1, od, at, cfg: pub(), list: list.map(o => ({ cat: o.cat, phone: (C.phones || {})[o.karigar] || o.phone || '', phoneM: o.phone || '', karigar: o.karigar, nCh: o.nCh, nOd: o.nOd, bal: Math.round(o.bal * 100) / 100, odBal: Math.round(o.odBal * 100) / 100, old: o.old })) }); } catch (e) { log('Due list: ' + (e.message || e)); r.json({ ok: 0, m: 'Firebase se data nahi aaya: ' + String(e.message || e) }); } });
   app.get('/api/due/pdf', async (q, r) => { try { const { list, od } = await load(); const o = list.find(x => x.karigar === q.query.k); if (!o) return r.status(404).send('Koi due nahi'); const b = await pdf(o, od, q.query.o === '1'); r.setHeader('Content-Type', 'application/pdf'); r.setHeader('Content-Disposition', 'inline; filename="' + fname(o) + '"'); r.end(Buffer.from(b)); } catch (e) { r.status(500).send(String(e.message || e)); } });
   app.get('/api/due/html', async (q, r) => { try { const { list, od } = await load(); const o = list.find(x => x.karigar === q.query.k); if (!o) return r.send('<p style="font-family:Arial">Koi due nahi</p>'); r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.send(html(o, od, q.query.o === '1')); } catch (e) { r.status(500).send(String(e.message || e)); } });
   app.post('/api/due/cfg', (q, r) => { const b = q.body || {};
