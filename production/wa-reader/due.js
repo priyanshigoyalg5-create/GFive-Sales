@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 module.exports = function initDue(ctx) {
   const { app, ROOT, log, getClient, waState, fsGet, MessageMedia } = ctx;
   const CF = path.join(ROOT, 'data', 'production', 'due.json');
-  let C = { enabled: false, time: '10:30', days: [1, 2, 3, 4, 5, 6], onlyOverdue: false, map: {}, summaryGroup: '', last: {} };
+  let C = { enabled: false, time: '10:30', days: [1, 2, 3, 4, 5, 6], onlyOverdue: false, map: {}, summaryGroup: '', last: {}, hidden: [] };
   try { C = Object.assign(C, JSON.parse(fs.readFileSync(CF, 'utf8'))); } catch (e) {}
   const save = () => { try { fs.mkdirSync(path.dirname(CF), { recursive: true }); fs.writeFileSync(CF, JSON.stringify(C)); } catch (e) {} };
   const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
@@ -76,7 +76,7 @@ module.exports = function initDue(ctx) {
   }
   async function sendSummary(why) {
     const cl = getClient(); if (!cl || waState() !== 'ready' || !C.summaryGroup) return;
-    const { list } = await load(true); if (!list.length) return;
+    const { list: all } = await load(true), list = all.filter(o => !(C.hidden || []).includes(o.karigar)); if (!list.length) return;
     const t = '*DUE CHALLAN - SAB KARIGAR* (' + fmtD(today()) + ')\n' + list.slice(0, 40).map((o, i) => (i + 1) + '. ' + o.karigar + ': ' + o.nCh + ' challan, baaki ' + Math.round(o.bal) + (o.nOd ? ' | ⚠ overdue ' + o.nOd + ' (' + Math.round(o.odBal) + ')' : '')).join('\n');
     await cl.sendMessage(C.summaryGroup, t); log('Due summary sent (' + why + ')');
   }
@@ -88,13 +88,13 @@ module.exports = function initDue(ctx) {
       const now = new Date(Date.now() + 5.5 * 3600e3), d = now.toISOString().slice(0, 10), hm = now.toISOString().slice(11, 16), wd = now.getUTCDay();
       if (runDay === d || hm < (C.time || '10:30') || !(C.days || []).includes(wd)) return;
       runDay = d; log('Due report: daily run');
-      for (const k of Object.keys(C.map)) { if (String(C.last[k] || '').startsWith(d)) continue; try { await sendOne(k, 'daily'); } catch (e) { log('Due ' + k + ': ' + (e.message || e)); } await new Promise(z => setTimeout(z, 8000 + Math.random() * 7000)); }
+      for (const k of Object.keys(C.map).filter(k => !(C.hidden || []).includes(k))) { if (String(C.last[k] || '').startsWith(d)) continue; try { await sendOne(k, 'daily'); } catch (e) { log('Due ' + k + ': ' + (e.message || e)); } await new Promise(z => setTimeout(z, 8000 + Math.random() * 7000)); }
       try { await sendSummary('daily'); } catch (e) {}
     } catch (e) {}
   }, 60000);
 
   // ---------- APIs ----------
-  const pub = () => ({ enabled: C.enabled, time: C.time, days: C.days, onlyOverdue: C.onlyOverdue, map: C.map, summaryGroup: C.summaryGroup, last: C.last });
+  const pub = () => ({ hidden: C.hidden || [], enabled: C.enabled, time: C.time, days: C.days, onlyOverdue: C.onlyOverdue, map: C.map, summaryGroup: C.summaryGroup, last: C.last });
   const C0 = () => { try { return !!ctx.saReady(); } catch (e) { return true; } };
   app.get('/api/due/list', async (q, r) => { try { if (!C0()) return r.json({ ok: 0, m: 'Pehle upar "2. GFive Firebase service account" JSON daal kar Save karein' }); const { list, od, at } = await load(q.query.f === '1'); r.json({ ok: 1, od, at, cfg: pub(), list: list.map(o => ({ karigar: o.karigar, nCh: o.nCh, nOd: o.nOd, bal: Math.round(o.bal * 100) / 100, odBal: Math.round(o.odBal * 100) / 100, old: o.old })) }); } catch (e) { log('Due list: ' + (e.message || e)); r.json({ ok: 0, m: 'Firebase se data nahi aaya: ' + String(e.message || e) }); } });
   app.get('/api/due/pdf', async (q, r) => { try { const { list, od } = await load(); const o = list.find(x => x.karigar === q.query.k); if (!o) return r.status(404).send('Koi due nahi'); const b = await pdf(o, od, q.query.o === '1'); r.setHeader('Content-Type', 'application/pdf'); r.setHeader('Content-Disposition', 'inline; filename="' + fname(o) + '"'); r.end(Buffer.from(b)); } catch (e) { r.status(500).send(String(e.message || e)); } });
@@ -105,6 +105,7 @@ module.exports = function initDue(ctx) {
     if (Array.isArray(b.days)) C.days = b.days.map(Number).filter(x => x >= 0 && x <= 6);
     if (typeof b.onlyOverdue === 'boolean') C.onlyOverdue = b.onlyOverdue;
     if (b.map && typeof b.map === 'object') { C.map = {}; Object.entries(b.map).forEach(([k, v]) => { if (v && /@g\.us$/.test(String(v))) C.map[String(k)] = String(v); }); }
+    if (Array.isArray(b.hidden)) { C.hidden = [...new Set(b.hidden.map(String))].slice(0, 2000); (C.hidden || []).forEach(k => { delete C.map[k]; }); }
     if (typeof b.summaryGroup === 'string') C.summaryGroup = /@g\.us$/.test(b.summaryGroup) ? b.summaryGroup : '';
     save(); r.json({ ok: 1, m: 'Saved', cfg: pub() }); });
   app.post('/api/due/send', async (q, r) => { try { const k = String((q.body || {}).k || ''); if (k === '*summary*') { await sendSummary('button'); return r.json({ ok: 1, m: 'Summary bhej di' }); } r.json({ ok: 1, m: await sendOne(k, 'button') }); } catch (e) { r.json({ ok: 0, m: String(e.message || e) }); } });
