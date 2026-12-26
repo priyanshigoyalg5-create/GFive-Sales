@@ -188,7 +188,7 @@ module.exports = function init(ctx) {
     const cl = getClient(); if (!cl || waState() !== 'ready') return r.json({ ok: 0, m: 'WhatsApp abhi ready nahi hai (' + waState() + ') - 1-2 minute baad dobara dabayein' });
     if (GC && Date.now() - GCat < 600000 && q.query.f !== '1') return r.json({ ok: 1, groups: GC, cached: 1 });
     try {
-      if (!GCp) GCp = cl.getChats().then(cs => cs.filter(c => c.isGroup).map(c => ({ id: c.id._serialized, name: c.name || '', n: (c.groupMetadata && c.groupMetadata.participants || []).length })).sort((a, b) => a.name.localeCompare(b.name))).finally(() => { setTimeout(() => { GCp = null; }, 1000); });
+      if (!GCp) GCp = cl.getChats().then(cs => cs.filter(c => c.isGroup).map(c => { const ps = (c.groupMetadata && c.groupMetadata.participants) || []; return { id: c.id._serialized, name: c.name || '', n: ps.length, m: ps.map(p => p && p.id && p.id.server === 'c.us' ? String(p.id.user || '').slice(-10) : '').filter(x => x.length === 10) }; }).sort((a, b) => a.name.localeCompare(b.name))).finally(() => { setTimeout(() => { GCp = null; }, 1000); });
       const gs = await Promise.race([GCp, new Promise((_, rej) => setTimeout(() => rej(new Error('WhatsApp se groups aane me 2 minute se zyada lag gaye - thodi der baad dobara dabayein')), 120000))]);
       GC = gs; GCat = Date.now(); r.json({ ok: 1, groups: gs });
     } catch (e) { log('Groups: ' + (e.message || e)); r.json({ ok: 0, m: String(e.message || e) }); }
