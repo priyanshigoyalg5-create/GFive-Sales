@@ -182,10 +182,16 @@ module.exports = function init(ctx) {
     saveC(); r.json({ ok: 1, m: 'Saved', st: pub() });
   });
   // all WhatsApp groups this number is in - to tick the production group(s)
+  // groups list is cached 10 minutes - getChats() is slow on a WhatsApp with many chats
+  let GC = null, GCat = 0, GCp = null;
   app.get('/api/prod/groups', async (q, r) => {
-    const cl = getClient(); if (!cl || waState() !== 'ready') return r.json({ ok: 0, m: 'WhatsApp abhi ready nahi hai (' + waState() + ') - chats load hone dein, 1-2 minute baad dobara dabayein' });
-    try { const gs = (await cl.getChats()).filter(c => c.isGroup).map(c => ({ id: c.id._serialized, name: c.name || '', n: (c.groupMetadata && c.groupMetadata.participants || []).length })).sort((a, b) => a.name.localeCompare(b.name));
-      r.json({ ok: 1, groups: gs }); } catch (e) { r.json({ ok: 0, m: String(e.message || e) }); }
+    const cl = getClient(); if (!cl || waState() !== 'ready') return r.json({ ok: 0, m: 'WhatsApp abhi ready nahi hai (' + waState() + ') - 1-2 minute baad dobara dabayein' });
+    if (GC && Date.now() - GCat < 600000 && q.query.f !== '1') return r.json({ ok: 1, groups: GC, cached: 1 });
+    try {
+      if (!GCp) GCp = cl.getChats().then(cs => cs.filter(c => c.isGroup).map(c => ({ id: c.id._serialized, name: c.name || '', n: (c.groupMetadata && c.groupMetadata.participants || []).length })).sort((a, b) => a.name.localeCompare(b.name))).finally(() => { setTimeout(() => { GCp = null; }, 1000); });
+      const gs = await Promise.race([GCp, new Promise((_, rej) => setTimeout(() => rej(new Error('WhatsApp se groups aane me 2 minute se zyada lag gaye - thodi der baad dobara dabayein')), 120000))]);
+      GC = gs; GCat = Date.now(); r.json({ ok: 1, groups: gs });
+    } catch (e) { log('Groups: ' + (e.message || e)); r.json({ ok: 0, m: String(e.message || e) }); }
   });
   app.post('/api/prod/test', async (q, r) => {
     try { await accessToken(); const t = await aiRead('2477 SD11613 50 pc Jamal ko diya hand work', null); r.json({ ok: 1, m: 'Firebase OK | AI OK: ' + JSON.stringify(t).slice(0, 160) }); }
@@ -195,5 +201,5 @@ module.exports = function init(ctx) {
   app.post('/api/prod/try', async (q, r) => {   // paste a message to see what the reader understands (nothing is sent)
     try { const t = String((q.body || {}).text || '').slice(0, 2000); if (!t) return r.json({ ok: 0, m: 'Empty' }); r.json({ ok: 1, data: await aiRead(t, null) }); } catch (e) { r.json({ ok: 0, m: String(e.message || e) }); }
   });
-  return { onMsg, catchUp, fsGet };
+  return { onMsg, catchUp, fsGet, saReady: () => !!(C.sa && C.sa.client_email) };
 };
