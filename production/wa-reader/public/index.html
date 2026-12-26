@@ -18,7 +18,7 @@ button.alt{background:#e8f0e0;color:#2f5d1f}
 .ok{color:#1a6b3a;font-weight:600}.bad{color:#b3261e;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #eef2f5;padding:5px;text-align:left;vertical-align:top}
 </style></head><body>
-<header><b>&#127981; GFive Production WhatsApp Reader</b><span id="ver" style="font-size:12px">v1.9</span></header>
+<header><b>&#127981; GFive Production WhatsApp Reader</b><span id="ver" style="font-size:12px">v2.0</span></header>
 <main>
 <div class="card"><h2>Ye kya karta hai</h2>
 <div class="small">Production WhatsApp group me aane wali <b>issue challan, receive memo, inward (fabric) bill, job card (TNA card)</b> ki photo aur message ("2477 SD11613 50 pc Jamal ko diya") AI se padhta hai aur <b>GFive Job Work app</b> ke <b>📥 WhatsApp inbox</b> me bhejta hai.
@@ -57,7 +57,7 @@ App wahan har cheez Issue / Receive / TNA se milata hai, sirf <b>jo nahi hai</b>
 <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="dOn" style="width:auto"> <b>Roz apne aap bhejo</b></label></div>
 <div class="small" id="dDays" style="margin-top:6px"></div>
 <label class="l">Sab karigar ka summary is group me (owner / production group, optional)</label><select id="dSum" style="width:100%;padding:8px"><option value="">- nahi -</option></select>
-<div id="dGst" class="small" style="display:none"></div><div id="dList" class="small" style="margin-top:8px"></div>
+<input id="dQ" placeholder="🔍 Karigar ya group ka naam search karein" style="margin-top:8px"><datalist id="dgl"></datalist><div id="dGst" class="small" style="display:none"></div><div id="dList" class="small" style="margin-top:8px"></div>
 <button id="dSave">💾 Due report settings save</button> <button class="alt" id="dSumNow">Summary abhi bhejo</button>
 <div id="dMsg" class="msg"></div></div>
 <div class="card"><h2>Pichle din ke message padho</h2>
@@ -69,6 +69,9 @@ App wahan har cheez Issue / Receive / TNA se milata hai, sirf <b>jo nahi hai</b>
 
 <div class="card"><h2>Aakhri messages</h2><div id="items" class="small">-</div></div>
 </main>
+<div id="pv" style="display:none;position:fixed;inset:0;background:#0008;z-index:50;align-items:center;justify-content:center"><div style="background:#fff;border-radius:10px;width:min(900px,96vw);height:92vh;display:flex;flex-direction:column;padding:10px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b id="pvK"></b><br><span class="small">Group: <b id="pvG"></b> | <a id="pvPdf" target="_blank">PDF naye tab me kholo</a></span></div><div><button id="pvSend">✔ Ye PDF is group me bhejo</button> <button class="alt" id="pvX">Band karein</button></div></div>
+<div id="pvNote" class="msg"></div><iframe id="pvF" style="flex:1;border:1px solid #ddd;border-radius:6px;width:100%"></iframe></div></div>
 <script>
 const tok=()=>'';
 const $=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -94,15 +97,25 @@ const tk=s=>String(s||'').toUpperCase().replace(/[^A-Z ]/g,' ').split(/\s+/).fil
 const guess=k=>{const t=tk(k);let best='',bs=0;GROUPS.forEach(g=>{const h=tk(g.name).filter(w=>t.includes(w)).length;if(h>bs){bs=h;best=g.id}});return bs?best:''};
 const getJ=(u,ms)=>Promise.race([fetch(u).then(r=>r.ok?r.json():{ok:0,m:'Server ne '+r.status+' diya - Reader ko band karke START.bat dobara chalayein'}),new Promise(z=>setTimeout(()=>z({ok:0,m:'Jawab nahi aaya ('+Math.round(ms/1000)+' sec) - dobara dabayein'}),ms))]).catch(e=>({ok:0,m:'Reader se baat nahi hui: '+e.message}));
 let DLIST=[];
+const gName=id=>{const g=GROUPS.find(x=>x.id===id);return g?g.name:''},gId=n=>{n=String(n||'').trim().toLowerCase();const g=GROUPS.find(x=>x.name.trim().toLowerCase()===n);return g?g.id:''};
+let DMAP={},DQ='';
 function dDraw(){$('dDays').innerHTML='Din: '+WD.map((d,i)=>'<label style="margin-right:8px"><input type="checkbox" class="dwd" value="'+i+'" style="width:auto"'+((DCFG.days||[]).includes(i)?' checked':'')+'> '+d+'</label>').join('');
  $('dSum').innerHTML='<option value="">- nahi -</option>'+GROUPS.map(x=>'<option value="'+esc(x.id)+'"'+(DCFG.summaryGroup===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+ $('dgl').innerHTML=GROUPS.map(g=>'<option value="'+esc(g.name)+'">').join('');
+ const q=DQ.trim().toLowerCase(),L=DLIST.filter(o=>!q||o.karigar.toLowerCase().includes(q)||gName(DMAP[o.karigar]).toLowerCase().includes(q));
  const gl=GROUPS.length?'':'<div class="small">'+esc($('dGst').textContent||'Groups aa rahe hain...')+'</div>';
- $('dList').innerHTML='<table><tr><th>Karigar</th><th>Challan</th><th>Baaki</th><th>Overdue</th><th>WhatsApp group</th><th></th></tr>'+DLIST.map(o=>'<tr><td><b>'+esc(o.karigar)+'</b><br><span class="small">'+o.old+' din purana'+(DCFG.last[o.karigar]?' | bheja: '+esc(DCFG.last[o.karigar]):'')+'</span></td><td>'+o.nCh+'</td><td>'+o.bal+'</td><td class="'+(o.nOd?'bad':'')+'">'+(o.nOd?o.nOd+' ('+o.odBal+')':'-')+'</td><td>'+(GROUPS.length?'<select class="dmap" data-k="'+esc(o.karigar)+'" style="max-width:240px">'+gOpts(DCFG.map[o.karigar],DCFG.map[o.karigar]?'':guess(o.karigar))+'</select>'+(!DCFG.map[o.karigar]&&guess(o.karigar)?'<div class="small">andaza - check karke Save karein</div>':''):gl)+'</td><td><a href="/api/due/pdf?k='+encodeURIComponent(o.karigar)+'" target="_blank">PDF</a> <button class="alt dsend" data-k="'+esc(o.karigar)+'" style="padding:4px 8px">Abhi bhejo</button></td></tr>').join('')+'</table><div class="small">'+DLIST.length+' karigar ke paas maal baaki</div>'}
+ $('dList').innerHTML='<table><tr><th>Karigar</th><th>Challan</th><th>Baaki</th><th>Overdue</th><th>WhatsApp group</th><th></th></tr>'+L.map(o=>{const k=o.karigar,cur=DMAP[k]||'',sug=!cur?guess(k):'';
+  return '<tr><td><b>'+esc(k)+'</b><br><span class="small">'+o.old+' din purana'+(DCFG.last[k]?' | bheja: '+esc(DCFG.last[k]):'')+'</span></td><td>'+o.nCh+'</td><td>'+o.bal+'</td><td class="'+(o.nOd?'bad':'')+'">'+(o.nOd?o.nOd+' ('+o.odBal+')':'-')+'</td><td>'+(GROUPS.length?'<input class="dmap" data-k="'+esc(k)+'" list="dgl" placeholder="Group ka naam likhein / chunein" value="'+esc(gName(cur))+'" style="width:230px;padding:5px;font-size:13px'+(cur?';border-color:#2f5d1f':'')+'"> <button class="alt dclr" data-k="'+esc(k)+'" title="Group hatao" style="padding:3px 8px">✕</button>'+(sug?'<div class="small">Suggestion: <b>'+esc(gName(sug))+'</b> <button class="alt dsug" data-k="'+esc(k)+'" data-g="'+esc(sug)+'" style="padding:2px 8px">Lagao</button></div>':'')+(cur?'':'<div class="small" style="color:#999">group nahi - isko PDF nahi jayega</div>'):gl)+'</td><td><button class="alt dprev" data-k="'+esc(k)+'" style="padding:4px 8px">👁 PDF dekho / bhejo</button></td></tr>'}).join('')+'</table><div class="small">'+L.length+' / '+DLIST.length+' karigar | group set: '+Object.keys(DMAP).length+' | badlaav ke baad <b>💾 Save</b> dabayein</div>'}
+document.addEventListener('change',e=>{const t=e.target.closest('.dmap');if(!t)return;const k=t.dataset.k,v=t.value.trim();if(!v){delete DMAP[k];dDraw();return}const id=gId(v);if(!id){t.style.borderColor='#b3261e';$('dMsg').textContent='"'+v+'" naam ka group nahi mila - list se chunein';return}DMAP[k]=id;dDraw()});
+document.addEventListener('click',e=>{const c=e.target.closest('.dclr');if(c){delete DMAP[c.dataset.k];dDraw();return}const g=e.target.closest('.dsug');if(g){DMAP[g.dataset.k]=g.dataset.g;dDraw();return}
+ const p=e.target.closest('.dprev');if(p){const k=p.dataset.k,gid=DMAP[k];$('pvK').textContent=k;$('pvG').textContent=gid?gName(gid):'(group set nahi - pehle group lagakar Save karein)';const qs='?k='+encodeURIComponent(k)+($('dOnly').checked?'&o=1':'')+'&t='+Date.now();$('pvF').src='/api/due/html'+qs;$('pvPdf').href='/api/due/pdf'+qs;$('pvSend').disabled=!gid||DCFG.map[k]!==gid;$('pvNote').textContent=gid&&DCFG.map[k]!==gid?'Group badla hai - pehle 💾 Save dabayein, phir bhejein':'';$('pvSend').dataset.k=k;$('pv').style.display='flex'}});
 $('dLoad').onclick=async()=>{$('dList').textContent='Karigar ka data aa raha hai (Firebase se)...';$('dGst').textContent='';
- const j=await getJ('/api/due/list?f=1',90000);if(!j.ok){$('dList').innerHTML='<span class="bad">✖ '+esc(j.m)+'</span>';return}DCFG=j.cfg;DLIST=j.list;
+ const j=await getJ('/api/due/list?f=1',90000);if(!j.ok){$('dList').innerHTML='<span class="bad">✖ '+esc(j.m)+'</span>';return}DCFG=j.cfg;DLIST=j.list;DMAP=Object.assign({},DCFG.map||{});
  $('dTime').value=DCFG.time||'10:30';$('dOnly').checked=!!DCFG.onlyOverdue;$('dOn').checked=!!DCFG.enabled;dDraw();
  if(!GROUPS.length){$('dGst').textContent='WhatsApp groups aa rahe hain (pehli baar 1-2 minute lag sakte hain)...';dDraw();const g=await getJ('/api/prod/groups',130000);if(g.ok){GROUPS=g.groups;$('dGst').textContent=''}else $('dGst').textContent='✖ Groups: '+g.m;dDraw()}};
-$('dSave').onclick=()=>{const map={};document.querySelectorAll('.dmap').forEach(s=>{if(s.value)map[s.dataset.k]=s.value});api('/api/due/cfg',{time:$('dTime').value,onlyOverdue:$('dOnly').checked,enabled:$('dOn').checked,days:[...document.querySelectorAll('.dwd')].filter(c=>c.checked).map(c=>+c.value),map,summaryGroup:$('dSum').value}).then(j=>{$('dMsg').textContent=(j.m||'')+' | '+Object.keys(map).length+' karigar ka group set';if(j.cfg)DCFG=j.cfg})};
-document.addEventListener('click',e=>{const b=e.target.closest('.dsend');if(!b)return;if(!DCFG||!DCFG.map[b.dataset.k])return $('dMsg').textContent='Pehle group chunkar Save karein';if(!confirm(b.dataset.k+' ke group me due PDF bhejein?'))return;b.disabled=true;$('dMsg').textContent='Bhej raha hai...';api('/api/due/send',{k:b.dataset.k}).then(j=>{b.disabled=false;$('dMsg').textContent=b.dataset.k+': '+(j.m||'')})});
+$('dSave').onclick=()=>{const map=Object.assign({},DMAP);api('/api/due/cfg',{time:$('dTime').value,onlyOverdue:$('dOnly').checked,enabled:$('dOn').checked,days:[...document.querySelectorAll('.dwd')].filter(c=>c.checked).map(c=>+c.value),map,summaryGroup:$('dSum').value}).then(j=>{$('dMsg').textContent=(j.m||'')+' | '+Object.keys(map).length+' karigar ka group set';if(j.cfg){DCFG=j.cfg;DMAP=Object.assign({},DCFG.map||{});dDraw()}})};
+$('pvX').onclick=()=>{$('pv').style.display='none';$('pvF').src='about:blank'};
+$('pvSend').onclick=()=>{const k=$('pvSend').dataset.k;$('pvSend').disabled=true;$('pvNote').textContent='Bhej raha hai...';api('/api/due/send',{k}).then(j=>{$('pvNote').textContent=(j.ok?'✔ ':'✖ ')+(j.m||'');if(j.ok){DCFG.last[k]='abhi';dDraw()}else $('pvSend').disabled=false})};
+$('dQ').oninput=e=>{DQ=e.target.value;dDraw()};
 $('dSumNow').onclick=()=>{if(!confirm('Sab karigar ka summary bhejein?'))return;api('/api/due/send',{k:'*summary*'}).then(j=>$('dMsg').textContent=j.m||'')};
 </script></body></html>
