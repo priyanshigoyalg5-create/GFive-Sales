@@ -32,7 +32,7 @@ function start() {
 }
 PRD = require('./reader.js')({ app, ROOT, log, getClient: () => client, waState: () => wa.state });
 // karigar-wise due challan PDF -> karigar WhatsApp groups (daily + button)
-try { require('./due.js')({ app, ROOT, log, getClient: () => client, waState: () => wa.state, fsGet: PRD.fsGet, MessageMedia, chromePath: CH }); } catch (e) { log('Due report not loaded: ' + e.message); }
+try { require('./due.js')({ app, ROOT, log, getClient: () => client, waState: () => wa.state, fsGet: PRD.fsGet, saReady: PRD.saReady, MessageMedia, chromePath: CH }); } catch (e) { log('Due report not loaded: ' + e.message); }
 // watchdog: stuck in starting / authenticated / loading for 3 minutes -> check, else restart
 setInterval(async () => {
   try {
