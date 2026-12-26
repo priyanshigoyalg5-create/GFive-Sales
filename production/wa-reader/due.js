@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 module.exports = function initDue(ctx) {
   const { app, ROOT, log, getClient, waState, fsGet, MessageMedia } = ctx;
   const CF = path.join(ROOT, 'data', 'production', 'due.json');
-  let C = { enabled: false, time: '10:30', days: [1, 2, 3, 4, 5, 6], onlyOverdue: false, map: {}, summaryGroup: '', last: {}, hidden: [] };
+  let C = { enabled: false, time: '10:30', days: [1, 2, 3, 4, 5, 6], onlyOverdue: false, map: {}, summaryGroup: '', last: {}, hidden: [], phones: {} };
   try { C = Object.assign(C, JSON.parse(fs.readFileSync(CF, 'utf8'))); } catch (e) {}
   const save = () => { try { fs.mkdirSync(path.dirname(CF), { recursive: true }); fs.writeFileSync(CF, JSON.stringify(C)); } catch (e) {} };
   const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
@@ -21,10 +21,11 @@ module.exports = function initDue(ctx) {
   let cache = null, cacheAt = 0;
   async function load(force) {
     if (!force && cache && Date.now() - cacheAt < 120000) return cache;
-    const [iss, rcv, st] = await Promise.all([
+    const [iss, rcv, st, kar] = await Promise.all([
       fsGet('jw_issues', ['challan', 'date', 'karigar', 'proc', 'design', 'colour', 'qty', 'due', 'desc', 'topFab', 'unit', 'jobCard']),
       fsGet('jw_receipts', ['line', 'qty', 'date']),
-      fsGet('jw_settings', ['od'])]);
+      fsGet('jw_settings', ['od']), fsGet('jw_karigars', ['name', 'phone']).catch(() => [])]);
+    const PH = new Map(); kar.forEach(k => { const d = String(k.phone || '').replace(/\D/g, '').slice(-10); if (k.name && d.length === 10) PH.set(String(k.name).trim().toUpperCase(), d); });
     const od = num((st.find(x => x.id === 'main') || {}).od) || 15;
     const R = new Map(); rcv.forEach(r => { if (r.line) R.set(r.line, (R.get(r.line) || 0) + num(r.qty)); });
     const K = new Map();
@@ -35,7 +36,7 @@ module.exports = function initDue(ctx) {
       o.lines.push({ ch: x.challan || x.id, date: x.date || '', proc: x.proc || '', design: x.design || '', item: [x.colour, x.desc, x.topFab].filter(Boolean).join(' | '), unit: x.unit || 'Pcs', q, got, bal, days: dd, over, due: x.due || '' });
       o.bal += bal; o.ch.add(String(x.challan || x.id)); if (over) { o.odBal += bal; o.odCh.add(String(x.challan || x.id)); } if (dd > o.old) o.old = dd;
     });
-    const list = [...K.values()].map(o => Object.assign(o, { nCh: o.ch.size, nOd: o.odCh.size, lines: o.lines.sort((a, b) => (a.date || '').localeCompare(b.date || '') || chNum(a.ch) - chNum(b.ch)) })).sort((a, b) => b.odBal - a.odBal || b.bal - a.bal);
+    const list = [...K.values()].map(o => Object.assign(o, { phone: PH.get(o.karigar.toUpperCase()) || '', nCh: o.ch.size, nOd: o.odCh.size, lines: o.lines.sort((a, b) => (a.date || '').localeCompare(b.date || '') || chNum(a.ch) - chNum(b.ch)) })).sort((a, b) => b.odBal - a.odBal || b.bal - a.bal);
     cache = { list, od, at: new Date().toISOString() }; cacheAt = Date.now(); return cache;
   }
 
@@ -94,9 +95,9 @@ module.exports = function initDue(ctx) {
   }, 60000);
 
   // ---------- APIs ----------
-  const pub = () => ({ hidden: C.hidden || [], enabled: C.enabled, time: C.time, days: C.days, onlyOverdue: C.onlyOverdue, map: C.map, summaryGroup: C.summaryGroup, last: C.last });
+  const pub = () => ({ phones: C.phones || {}, hidden: C.hidden || [], enabled: C.enabled, time: C.time, days: C.days, onlyOverdue: C.onlyOverdue, map: C.map, summaryGroup: C.summaryGroup, last: C.last });
   const C0 = () => { try { return !!ctx.saReady(); } catch (e) { return true; } };
-  app.get('/api/due/list', async (q, r) => { try { if (!C0()) return r.json({ ok: 0, m: 'Pehle upar "2. GFive Firebase service account" JSON daal kar Save karein' }); const { list, od, at } = await load(q.query.f === '1'); r.json({ ok: 1, od, at, cfg: pub(), list: list.map(o => ({ karigar: o.karigar, nCh: o.nCh, nOd: o.nOd, bal: Math.round(o.bal * 100) / 100, odBal: Math.round(o.odBal * 100) / 100, old: o.old })) }); } catch (e) { log('Due list: ' + (e.message || e)); r.json({ ok: 0, m: 'Firebase se data nahi aaya: ' + String(e.message || e) }); } });
+  app.get('/api/due/list', async (q, r) => { try { if (!C0()) return r.json({ ok: 0, m: 'Pehle upar "2. GFive Firebase service account" JSON daal kar Save karein' }); const { list, od, at } = await load(q.query.f === '1'); r.json({ ok: 1, od, at, cfg: pub(), list: list.map(o => ({ phone: (C.phones || {})[o.karigar] || o.phone || '', phoneM: o.phone || '', karigar: o.karigar, nCh: o.nCh, nOd: o.nOd, bal: Math.round(o.bal * 100) / 100, odBal: Math.round(o.odBal * 100) / 100, old: o.old })) }); } catch (e) { log('Due list: ' + (e.message || e)); r.json({ ok: 0, m: 'Firebase se data nahi aaya: ' + String(e.message || e) }); } });
   app.get('/api/due/pdf', async (q, r) => { try { const { list, od } = await load(); const o = list.find(x => x.karigar === q.query.k); if (!o) return r.status(404).send('Koi due nahi'); const b = await pdf(o, od, q.query.o === '1'); r.setHeader('Content-Type', 'application/pdf'); r.setHeader('Content-Disposition', 'inline; filename="' + fname(o) + '"'); r.end(Buffer.from(b)); } catch (e) { r.status(500).send(String(e.message || e)); } });
   app.get('/api/due/html', async (q, r) => { try { const { list, od } = await load(); const o = list.find(x => x.karigar === q.query.k); if (!o) return r.send('<p style="font-family:Arial">Koi due nahi</p>'); r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.send(html(o, od, q.query.o === '1')); } catch (e) { r.status(500).send(String(e.message || e)); } });
   app.post('/api/due/cfg', (q, r) => { const b = q.body || {};
@@ -105,6 +106,7 @@ module.exports = function initDue(ctx) {
     if (Array.isArray(b.days)) C.days = b.days.map(Number).filter(x => x >= 0 && x <= 6);
     if (typeof b.onlyOverdue === 'boolean') C.onlyOverdue = b.onlyOverdue;
     if (b.map && typeof b.map === 'object') { C.map = {}; Object.entries(b.map).forEach(([k, v]) => { if (v && /@g\.us$/.test(String(v))) C.map[String(k)] = String(v); }); }
+    if (b.phones && typeof b.phones === 'object') { C.phones = {}; Object.entries(b.phones).forEach(([k, v]) => { const d = String(v || '').replace(/\D/g, '').slice(-10); if (d.length === 10) C.phones[String(k)] = d; }); }
     if (Array.isArray(b.hidden)) { C.hidden = [...new Set(b.hidden.map(String))].slice(0, 2000); (C.hidden || []).forEach(k => { delete C.map[k]; }); }
     if (typeof b.summaryGroup === 'string') C.summaryGroup = /@g\.us$/.test(b.summaryGroup) ? b.summaryGroup : '';
     save(); r.json({ ok: 1, m: 'Saved', cfg: pub() }); });
