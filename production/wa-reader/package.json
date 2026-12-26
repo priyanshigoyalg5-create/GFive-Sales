@@ -1,6 +1,6 @@
 {
  "name": "gfive-production-wa-reader",
- "version": "2.4.0",
+ "version": "2.5.0",
  "private": true,
  "main": "server.js",
  "scripts": {
